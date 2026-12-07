@@ -1,0 +1,24 @@
+{
+  "docs": ["data/sample/resume.md"],
+  "job": "data/sample/job_llm_engineer.md",
+  "requirements": [
+    {"id": "R1", "priority": "must", "text": "1+ years of experience writing production Python.",
+     "relevant": ["resume:summary:1", "resume:skills:1", "resume:experience:4"], "verdict": "strong"},
+    {"id": "R2", "priority": "must", "text": "Hands-on experience building applications with large language model APIs.",
+     "relevant": ["resume:projects:4"], "verdict": "partial"},
+    {"id": "R3", "priority": "must", "text": "Experience with retrieval systems: vector search, hybrid search or rerankers.",
+     "relevant": ["resume:projects:4"], "verdict": "partial"},
+    {"id": "R4", "priority": "must", "text": "Ability to design evaluations that measure model quality, with a solid grounding in statistics.",
+     "relevant": ["resume:experience:5", "resume:experience:8", "resume:skills:3", "resume:education:2"], "verdict": "strong"},
+    {"id": "R5", "priority": "must", "text": "Experience deploying ML services behind an API (FastAPI or Flask).",
+     "relevant": ["resume:experience:4"], "verdict": "strong"},
+    {"id": "R6", "priority": "must", "text": "Comfortable with SQL and PostgreSQL.",
+     "relevant": ["resume:skills:2", "resume:experience:4"], "verdict": "strong"},
+    {"id": "R7", "priority": "nice", "text": "Experience with Kubernetes.",
+     "relevant": [], "verdict": "gap"},
+    {"id": "R8", "priority": "nice", "text": "Computer vision background.",
+     "relevant": ["resume:summary:1", "resume:experience:2", "resume:skills:1"], "verdict": "strong"},
+    {"id": "R9", "priority": "nice", "text": "Docker.",
+     "relevant": ["resume:skills:2"], "verdict": "strong"}
+  ]
+}
