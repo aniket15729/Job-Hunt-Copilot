@@ -1,6 +1,6 @@
 """End-to-end fit/gap eval (calls the Claude API).
 
-Uses the labeled requirements directly, so it measures the judge and the
+Runs every labeled job post. Uses the labeled requirements directly, so it measures the judge and the
 citation checker rather than requirement extraction. Reports:
   - verdict accuracy against the hand labels
   - citation validity: share of non-gap verdicts whose citation passed the check
@@ -17,34 +17,43 @@ from pathlib import Path
 
 from jobcopilot.fit_gap import Requirement, assess
 from jobcopilot.ingest import ingest, load_text
-from jobcopilot.retrieval import BM25Retriever
+from jobcopilot.retrieval import RETRIEVERS, build_retriever
 
 
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("labels", type=Path)
     p.add_argument("-k", type=int, default=5)
+    p.add_argument("--retriever", default="hybrid", choices=RETRIEVERS)
     args = p.parse_args()
     spec = json.loads(args.labels.read_text())
     base = args.labels.resolve().parents[2]
-    retriever = BM25Retriever(ingest([base / d for d in spec["docs"]]))
-    reqs = [Requirement(id=r["id"], text=r["text"], priority=r["priority"]) for r in spec["requirements"]]
+    retriever = build_retriever(args.retriever, ingest([base / d for d in spec["docs"]]))
     gold = {r["id"]: r["verdict"] for r in spec["requirements"]}
 
-    report = assess(load_text(base / spec["job"]), retriever, k=args.k, requirements=reqs)
-    correct = sum(a.verdict == gold[a.requirement.id] for a in report.assessments)
-    claimed = [a for a in report.assessments if a.verdict != "gap" or not a.citation_ok]
+    assessments, scores = [], {}
+    for job, path in spec["jobs"].items():  # one judge call per job post
+        reqs = [Requirement(id=r["id"], text=r["text"], priority=r["priority"])
+                for r in spec["requirements"] if r["job"] == job]
+        report = assess(load_text(base / path), retriever, k=args.k, requirements=reqs)
+        assessments += report.assessments
+        scores[job] = report.score
+
+    correct = sum(a.verdict == gold[a.requirement.id] for a in assessments)
+    claimed = [a for a in assessments if a.verdict != "gap" or not a.citation_ok]
     valid = sum(a.citation_ok for a in claimed)
-    gold_gaps = [a for a in report.assessments if gold[a.requirement.id] == "gap"]
+    gold_gaps = [a for a in assessments if gold[a.requirement.id] == "gap"]
     halluc = sum(a.verdict != "gap" for a in gold_gaps)
     print(json.dumps({
-        "verdict_accuracy": round(correct / len(reqs), 3),
+        "retriever": args.retriever,
+        "n": len(assessments),
+        "verdict_accuracy": round(correct / len(assessments), 3),
         "citation_validity": round(valid / len(claimed), 3) if claimed else None,
         "hallucinated_strength_rate": round(halluc / len(gold_gaps), 3) if gold_gaps else None,
-        "fit_score": report.score,
+        "fit_scores": scores,
         "disagreements": [
             {"id": a.requirement.id, "gold": gold[a.requirement.id], "got": a.verdict, "notes": a.notes}
-            for a in report.assessments if a.verdict != gold[a.requirement.id]
+            for a in assessments if a.verdict != gold[a.requirement.id]
         ],
     }, indent=2))
 

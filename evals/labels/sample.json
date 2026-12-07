@@ -1,24 +1,280 @@
 {
-  "docs": ["data/sample/resume.md"],
-  "job": "data/sample/job_llm_engineer.md",
-  "requirements": [
-    {"id": "R1", "priority": "must", "text": "1+ years of experience writing production Python.",
-     "relevant": ["resume:summary:1", "resume:skills:1", "resume:experience:4"], "verdict": "strong"},
-    {"id": "R2", "priority": "must", "text": "Hands-on experience building applications with large language model APIs.",
-     "relevant": ["resume:projects:4"], "verdict": "partial"},
-    {"id": "R3", "priority": "must", "text": "Experience with retrieval systems: vector search, hybrid search or rerankers.",
-     "relevant": ["resume:projects:4"], "verdict": "partial"},
-    {"id": "R4", "priority": "must", "text": "Ability to design evaluations that measure model quality, with a solid grounding in statistics.",
-     "relevant": ["resume:experience:5", "resume:experience:8", "resume:skills:3", "resume:education:2"], "verdict": "strong"},
-    {"id": "R5", "priority": "must", "text": "Experience deploying ML services behind an API (FastAPI or Flask).",
-     "relevant": ["resume:experience:4"], "verdict": "strong"},
-    {"id": "R6", "priority": "must", "text": "Comfortable with SQL and PostgreSQL.",
-     "relevant": ["resume:skills:2", "resume:experience:4"], "verdict": "strong"},
-    {"id": "R7", "priority": "nice", "text": "Experience with Kubernetes.",
-     "relevant": [], "verdict": "gap"},
-    {"id": "R8", "priority": "nice", "text": "Computer vision background.",
-     "relevant": ["resume:summary:1", "resume:experience:2", "resume:skills:1"], "verdict": "strong"},
-    {"id": "R9", "priority": "nice", "text": "Docker.",
-     "relevant": ["resume:skills:2"], "verdict": "strong"}
-  ]
+ "docs": [
+  "data/sample/resume.md"
+ ],
+ "requirements": [
+  {
+   "id": "R1",
+   "priority": "must",
+   "text": "1+ years of experience writing production Python.",
+   "relevant": [
+    "resume:summary:1",
+    "resume:skills:1",
+    "resume:experience:4"
+   ],
+   "verdict": "strong",
+   "job": "llm_engineer"
+  },
+  {
+   "id": "R2",
+   "priority": "must",
+   "text": "Hands-on experience building applications with large language model APIs.",
+   "relevant": [
+    "resume:projects:4"
+   ],
+   "verdict": "partial",
+   "job": "llm_engineer"
+  },
+  {
+   "id": "R3",
+   "priority": "must",
+   "text": "Experience with retrieval systems: vector search, hybrid search or rerankers.",
+   "relevant": [
+    "resume:projects:4"
+   ],
+   "verdict": "partial",
+   "job": "llm_engineer"
+  },
+  {
+   "id": "R4",
+   "priority": "must",
+   "text": "Ability to design evaluations that measure model quality, with a solid grounding in statistics.",
+   "relevant": [
+    "resume:experience:5",
+    "resume:experience:8",
+    "resume:skills:3",
+    "resume:education:2"
+   ],
+   "verdict": "strong",
+   "job": "llm_engineer"
+  },
+  {
+   "id": "R5",
+   "priority": "must",
+   "text": "Experience deploying ML services behind an API (FastAPI or Flask).",
+   "relevant": [
+    "resume:experience:4"
+   ],
+   "verdict": "strong",
+   "job": "llm_engineer"
+  },
+  {
+   "id": "R6",
+   "priority": "must",
+   "text": "Comfortable with SQL and PostgreSQL.",
+   "relevant": [
+    "resume:skills:2",
+    "resume:experience:4"
+   ],
+   "verdict": "strong",
+   "job": "llm_engineer"
+  },
+  {
+   "id": "R7",
+   "priority": "nice",
+   "text": "Experience with Kubernetes.",
+   "relevant": [],
+   "verdict": "gap",
+   "job": "llm_engineer"
+  },
+  {
+   "id": "R8",
+   "priority": "nice",
+   "text": "Computer vision background.",
+   "relevant": [
+    "resume:summary:1",
+    "resume:experience:2",
+    "resume:skills:1"
+   ],
+   "verdict": "strong",
+   "job": "llm_engineer"
+  },
+  {
+   "id": "R9",
+   "priority": "nice",
+   "text": "Docker.",
+   "relevant": [
+    "resume:skills:2"
+   ],
+   "verdict": "strong",
+   "job": "llm_engineer"
+  },
+  {
+   "id": "cv1",
+   "job": "cv_mlops",
+   "priority": "must",
+   "text": "Train and fine-tune object detection models for warehouse robots.",
+   "relevant": [
+    "resume:experience:2"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "cv2",
+   "job": "cv_mlops",
+   "priority": "must",
+   "text": "Optimise models for low-latency inference on embedded hardware.",
+   "relevant": [
+    "resume:experience:3",
+    "resume:summary:1"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "cv3",
+   "job": "cv_mlops",
+   "priority": "must",
+   "text": "Build pipelines to label and curate image datasets.",
+   "relevant": [
+    "resume:experience:2"
+   ],
+   "verdict": "partial"
+  },
+  {
+   "id": "cv4",
+   "job": "cv_mlops",
+   "priority": "must",
+   "text": "Ship models as microservices and own their monitoring in production.",
+   "relevant": [
+    "resume:experience:4",
+    "resume:experience:5"
+   ],
+   "verdict": "partial"
+  },
+  {
+   "id": "cv5",
+   "job": "cv_mlops",
+   "priority": "must",
+   "text": "Deep learning framework experience (PyTorch preferred).",
+   "relevant": [
+    "resume:skills:1"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "cv6",
+   "job": "cv_mlops",
+   "priority": "must",
+   "text": "Model compression or runtime optimisation (quantisation, ONNX, TensorRT).",
+   "relevant": [
+    "resume:experience:3",
+    "resume:skills:1"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "cv7",
+   "job": "cv_mlops",
+   "priority": "must",
+   "text": "Containerisation with Docker.",
+   "relevant": [
+    "resume:skills:2"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "cv8",
+   "job": "cv_mlops",
+   "priority": "nice",
+   "text": "Cloud experience on AWS or GCP.",
+   "relevant": [],
+   "verdict": "gap"
+  },
+  {
+   "id": "cv9",
+   "job": "cv_mlops",
+   "priority": "nice",
+   "text": "Clear communication with non-technical stakeholders.",
+   "relevant": [
+    "resume:experience:5"
+   ],
+   "verdict": "partial"
+  },
+  {
+   "id": "ds1",
+   "job": "data_scientist",
+   "priority": "must",
+   "text": "Design and analyse controlled experiments on product features.",
+   "relevant": [
+    "resume:experience:8",
+    "resume:skills:3"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "ds2",
+   "job": "data_scientist",
+   "priority": "must",
+   "text": "Build predictive models for customer retention.",
+   "relevant": [
+    "resume:projects:2"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "ds3",
+   "job": "data_scientist",
+   "priority": "must",
+   "text": "Create self-serve reporting for marketing and leadership.",
+   "relevant": [
+    "resume:experience:7",
+    "resume:skills:3"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "ds4",
+   "job": "data_scientist",
+   "priority": "must",
+   "text": "Write complex analytical queries against the data warehouse.",
+   "relevant": [
+    "resume:skills:2"
+   ],
+   "verdict": "partial"
+  },
+  {
+   "id": "ds5",
+   "job": "data_scientist",
+   "priority": "must",
+   "text": "Degree in statistics, mathematics or a related quantitative field.",
+   "relevant": [
+    "resume:education:2",
+    "resume:education:1"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "ds6",
+   "job": "data_scientist",
+   "priority": "must",
+   "text": "Proficiency with the Python data stack.",
+   "relevant": [
+    "resume:skills:1"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "ds7",
+   "job": "data_scientist",
+   "priority": "must",
+   "text": "Experience with marketing metrics such as return on ad spend and acquisition cost.",
+   "relevant": [
+    "resume:experience:7"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "ds8",
+   "job": "data_scientist",
+   "priority": "nice",
+   "text": "Familiarity with causal inference methods is a plus.",
+   "relevant": [],
+   "verdict": "gap"
+  }
+ ],
+ "jobs": {
+  "llm_engineer": "data/sample/job_llm_engineer.md",
+  "cv_mlops": "data/sample/job_cv_mlops.md",
+  "data_scientist": "data/sample/job_data_scientist.md"
+ }
 }

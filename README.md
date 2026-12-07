@@ -4,8 +4,8 @@ An evaluated RAG system over your own career documents. Paste a job post and it 
 requirement by requirement, whether your resume backs you up, quoting the exact line it relied on.
 Every citation is checked in code, so the report cannot claim a skill you do not have.
 
-> Status: week 1 scaffold. Fit/gap analysis and the retrieval eval work today.
-> Drafting and interview prep land in weeks 3 and 4 (see the roadmap).
+> Status: weeks 1–2 done. Fit/gap analysis over hybrid retrieval (BM25 + embeddings, Postgres/pgvector)
+> with a measured eval. Drafting and interview prep land in weeks 3 and 4 (see the roadmap).
 
 ## Why this project
 
@@ -18,7 +18,7 @@ with numbers from a hand-labeled eval set.
 ```
 job post ──► extract requirements (Claude, structured output)
                     │
-resume, projects ──► chunk by section and bullet ──► retriever (BM25 → hybrid → rerank)
+resume, projects ──► chunk by section and bullet ──► hybrid retriever: BM25 + bge-small embeddings (pgvector), fused with RRF
                     │
             judge each requirement with chunk ids + exact quote (Claude)
                     │
@@ -32,7 +32,13 @@ resume, projects ──► chunk by section and bullet ──► retriever (BM25
   line prefixed, so a bullet keeps the context of where it came from. Handles the bullet
   glyphs and wrapped lines that PDF text extraction produces.
 - **Pluggable retrievers** (`retrieval.py`): one `Retriever` interface, so the eval can
-  compare BM25, dense and hybrid on equal terms.
+  compare BM25, dense, hybrid and reranked retrieval on equal terms.
+- **Local embeddings** (`embeddings.py`): `BAAI/bge-small-en-v1.5` and an `ms-marco-MiniLM`
+  cross-encoder via ONNX (fastembed). No GPU, no embedding API bill.
+- **Postgres + pgvector** (`pgstore.py`): chunks upserted by id, HNSW cosine index. Gives the
+  same rankings as the in-memory index (checked in tests).
+- **Hybrid search** with reciprocal rank fusion: uses ranks only, so BM25 scores and cosine
+  similarities combine without tuning.
 - **Citation checker** (`fit_gap.check_citation`): a pure function with unit tests.
 
 ## Quick start
@@ -48,6 +54,16 @@ jobcopilot search "deploying models behind an API" --docs data/sample/resume.md
 jobcopilot fit --docs data/sample/resume.md --job data/sample/job_llm_engineer.md
 ```
 
+The first dense or hybrid run downloads the embedding model (about 70 MB). Use
+`--retriever bm25` to skip that. For the Postgres backend:
+
+```bash
+docker compose up -d
+export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/jobcopilot
+jobcopilot fit --docs data/sample/resume.md --job data/sample/job_llm_engineer.md --retriever pg-hybrid
+python evals/retrieval_eval.py evals/labels/sample.json --retrievers bm25 pgvector pg-hybrid
+```
+
 Put your real resume and job posts in `data/private/` (git-ignored). The public demo uses a
 fictional candidate in `data/sample/`.
 
@@ -56,14 +72,39 @@ iteration. Requests opt into server-side refusal fallbacks.
 
 ## Results
 
-Retrieval, sample set (8 labeled requirements with evidence):
+Retrieval on the sample set: 3 job posts, 26 hand-labeled requirements, 23 with evidence in
+the resume (3 are true gaps). Brackets are 95% bootstrap confidence intervals over
+requirements; the Δ column is a paired bootstrap against BM25.
 
-| Retriever | recall@3 | recall@5 | MRR | Notes |
-|---|---|---|---|---|
-| BM25 baseline | 0.656 | 0.698 | 0.875 | Misses "large language model APIs" vs "LLM API" (vocabulary mismatch) |
-| + dense (pgvector) | | | | week 2 |
-| + hybrid (RRF) | | | | week 2 |
-| + reranker | | | | week 2 |
+**recall@5**
+
+| Retriever | recall@5 (95% CI) | MRR (95% CI) | Δ recall vs bm25 (95% CI) | ms/query | Missed entirely |
+|---|---|---|---|---|---|
+| bm25 | 0.634 (0.46–0.81) | 0.696 (0.50–0.87) | baseline | <0.1 | R2, cv3, cv4, cv9, ds1, ds4 |
+| dense (bge-small) | 0.833 (0.72–0.94) | 0.800 (0.65–0.93) | +0.02 to +0.38 | 3.8 | cv9 |
+| hybrid (RRF) | **0.841** (0.70–0.96) | **0.817** (0.65–0.96) | +0.08 to +0.36 | 3.7 | cv9, ds4 |
+| pgvector / pg-hybrid | same as dense / hybrid | | | 4.0 / 4.5 | |
+| + cross-encoder rerank | not yet measured | | | | |
+
+**recall@3** (tighter budget, closer to what the judge prompt sees)
+
+| Retriever | recall@3 (95% CI) | Δ recall vs bm25 (95% CI) |
+|---|---|---|
+| bm25 | 0.620 (0.44–0.79) | baseline |
+| dense | 0.645 (0.48–0.80) | -0.18 to +0.23 |
+| hybrid | **0.707** (0.53–0.86) | +0.00 to +0.20 |
+
+What this says:
+- Embeddings fix vocabulary mismatch. BM25 misses "large language model APIs" vs "LLM API"
+  and "controlled experiments" vs "A/B tests"; dense search finds both.
+- Dense alone gets worse at small k (it loses keyword hits such as the "ROAS, CAC" bullet); hybrid keeps
+  both strengths and is the only retriever whose gain over BM25 holds at k=3 and k=5.
+- With 23 labeled requirements the intervals are wide. Growing the labeled set is the next
+  lever for trustworthy comparisons.
+
+Numbers above were measured with the int8-quantized ONNX build of bge-small. The default
+download is the fp32 build, so your numbers may differ slightly. Reproduce with
+`python evals/retrieval_eval.py evals/labels/sample.json --markdown`.
 
 End-to-end (`evals/fitgap_eval.py`, calls the API): verdict accuracy, citation validity,
 and hallucinated-strength rate (labeled gaps the model called a match). To fill in.
@@ -71,9 +112,10 @@ and hallucinated-strength rate (labeled gaps the model called a match). To fill 
 ## Roadmap
 
 - [x] **Week 1:** chunking, BM25, cited fit/gap with citation checker, retrieval eval, tests
-- [ ] **Week 2:** Postgres + pgvector store, local embedding model, hybrid search with
-      reciprocal rank fusion, cross-encoder reranker. Grow the labeled set to about 30 real
-      job posts. Report bootstrap confidence intervals, not just point estimates.
+- [x] **Week 2:** Postgres + pgvector store, local embedding model, hybrid search with
+      reciprocal rank fusion, cross-encoder reranker, bootstrap confidence intervals.
+- [ ] **Week 2 follow-ups:** measure the reranker, label about 30 real job posts against your
+      own resume, fill in the end-to-end table.
 - [ ] **Week 3:** tailored resume summary, bullet rewrites and cover letter, where every
       sentence must cite a chunk. Interview prep: questions from the job post, answers graded
       against your own stories. LLM-judge agreement with hand labels (Cohen's kappa).
