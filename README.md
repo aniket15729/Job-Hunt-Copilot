@@ -4,8 +4,8 @@ An evaluated RAG system over your own career documents. Paste a job post and it 
 requirement by requirement, whether your resume backs you up, quoting the exact line it relied on.
 Every citation is checked in code, so the report cannot claim a skill you do not have.
 
-> Status: weeks 1–2 done. Fit/gap analysis over hybrid retrieval (BM25 + embeddings, Postgres/pgvector)
-> with a measured eval. Drafting and interview prep land in weeks 3 and 4 (see the roadmap).
+> Status: weeks 1–3 done. Cited fit/gap analysis, tailored drafts and interview prep over hybrid
+> retrieval (BM25 + embeddings, Postgres/pgvector), evaluated on 7 real job posts. Week 4 is the UI and deploy.
 
 ## Why this project
 
@@ -39,6 +39,13 @@ resume, projects ──► chunk by section and bullet ──► hybrid retrieve
   same rankings as the in-memory index (checked in tests).
 - **Hybrid search** with reciprocal rank fusion: uses ranks only, so BM25 scores and cosine
   similarities combine without tuning.
+- **Tailored drafts** (`drafts.py`): resume summary, reworded bullets and a cover letter where
+  every sentence cites chunk ids. `grounding.py` flags any sentence whose citation is invalid or
+  that contains a number not found in the cited chunks (the most common resume embellishment).
+  Requirements the candidate lacks come back as `honest_gaps` instead of being implied.
+- **Interview prep** (`interview.py`): likely questions per job post, each pointed at the stories
+  to draw on, plus "gap" questions to prepare honest answers for. Practice answers are graded on a
+  STAR rubric and cross-checked against the resume for inflated claims.
 - **Citation checker** (`fit_gap.check_citation`): a pure function with unit tests.
 
 ## Quick start
@@ -52,6 +59,9 @@ pytest                                              # no API calls
 python evals/retrieval_eval.py evals/labels/sample.json   # no API calls
 jobcopilot search "deploying models behind an API" --docs data/sample/resume.md
 jobcopilot fit --docs data/sample/resume.md --job data/sample/job_llm_engineer.md
+jobcopilot draft --docs data/sample/resume.md --job data/sample/job_cv_mlops.md --name "Riya Kapoor"
+jobcopilot questions --docs data/sample/resume.md --job data/sample/job_cv_mlops.md
+jobcopilot grade --docs data/sample/resume.md -q "Tell me about a latency win" -a "I cut latency from 300 ms to 40 ms..."
 ```
 
 The first dense or hybrid run downloads the embedding model (about 70 MB). Use
@@ -106,7 +116,26 @@ Numbers above were measured with the int8-quantized ONNX build of bge-small. The
 download is the fp32 build, so your numbers may differ slightly. Reproduce with
 `python evals/retrieval_eval.py evals/labels/sample.json --markdown`.
 
-End-to-end (`evals/fitgap_eval.py`, calls the API): verdict accuracy, citation validity,
+### Real job posts
+
+Seven current postings for AI engineer, ML engineer, computer vision and data scientist roles
+in India (on-site and remote), saved with source links in `data/jobs/`. Their 54 requirements are
+hand-labeled against my own resume (19 are honest gaps). The resume itself stays out of the repo
+(`data/private/`), so these rows are reproducible only with it.
+
+| Retriever | recall@5 (95% CI) | MRR (95% CI) | Δ recall vs bm25 (95% CI) | recall@3 |
+|---|---|---|---|---|
+| bm25 | 0.662 (0.54–0.78) | 0.711 (0.58–0.83) | baseline | 0.640 |
+| dense | 0.667 (0.54–0.79) | 0.666 (0.53–0.80) | -0.10 to +0.11 | 0.583 |
+| hybrid | **0.754** (0.64–0.86) | **0.744** (0.62–0.86) | +0.03 to +0.17 | 0.640 |
+
+On real posts the gain from embeddings alone disappears, and hybrid is again the only reliable
+improvement. The remaining misses need inference, not matching: "domain experience in supply chain
+or logistics" should find the warehouse-counting work, and "large real-world image datasets"
+should find "10,000+ frames from self-recorded warehouse video". That points to LLM query rewriting
+as the next retrieval experiment.
+
+End-to-end (`evals/fitgap_eval.py` and `evals/draft_eval.py`, call the API): verdict accuracy, citation validity,
 and hallucinated-strength rate (labeled gaps the model called a match). To fill in.
 
 ## Roadmap
@@ -114,10 +143,9 @@ and hallucinated-strength rate (labeled gaps the model called a match). To fill 
 - [x] **Week 1:** chunking, BM25, cited fit/gap with citation checker, retrieval eval, tests
 - [x] **Week 2:** Postgres + pgvector store, local embedding model, hybrid search with
       reciprocal rank fusion, cross-encoder reranker, bootstrap confidence intervals.
-- [ ] **Week 2 follow-ups:** measure the reranker, label about 30 real job posts against your
-      own resume, fill in the end-to-end table.
-- [ ] **Week 3:** tailored resume summary, bullet rewrites and cover letter, where every
-      sentence must cite a chunk. Interview prep: questions from the job post, answers graded
-      against your own stories. LLM-judge agreement with hand labels (Cohen's kappa).
+- [x] **Week 3:** 7 real job posts labeled, tailored drafts with sentence-level citation and
+      number checks, interview questions and STAR grading with resume cross-checks.
+- [ ] **Open experiments:** measure the reranker, LLM query rewriting for inference-style
+      requirements, fill in the end-to-end tables, LLM-judge agreement with hand labels (Cohen's kappa).
 - [ ] **Week 4:** FastAPI service, Streamlit UI, deploy on Render or Fly.io, latency and
       cost per report in the results table, a 2-minute demo video.
