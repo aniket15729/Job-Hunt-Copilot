@@ -16,6 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+app = ["streamlit>=1.40"]
 
 [project.scripts]
 jobcopilot = "jobcopilot.cli:main"

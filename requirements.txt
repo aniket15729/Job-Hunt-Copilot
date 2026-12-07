@@ -1,0 +1,2 @@
+# Used by Streamlit Community Cloud and the Dockerfile.
+.[app]

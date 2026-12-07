@@ -4,8 +4,8 @@ An evaluated RAG system over your own career documents. Paste a job post and it 
 requirement by requirement, whether your resume backs you up, quoting the exact line it relied on.
 Every citation is checked in code, so the report cannot claim a skill you do not have.
 
-> Status: weeks 1–3 done. Cited fit/gap analysis, tailored drafts and interview prep over hybrid
-> retrieval (BM25 + embeddings, Postgres/pgvector), evaluated on 7 real job posts. Week 4 is the UI and deploy.
+> Status: weeks 1–4 done. Cited fit/gap analysis, tailored drafts and interview prep over hybrid
+> retrieval (BM25 + embeddings, Postgres/pgvector), evaluated on 7 real job posts, with a Streamlit app.
 
 ## Why this project
 
@@ -47,6 +47,30 @@ resume, projects ──► chunk by section and bullet ──► hybrid retrieve
   to draw on, plus "gap" questions to prepare honest answers for. Practice answers are graded on a
   STAR rubric and cross-checked against the resume for inflated claims.
 - **Citation checker** (`fit_gap.check_citation`): a pure function with unit tests.
+
+## Web app
+
+```bash
+pip install -e ".[app]"
+streamlit run app/streamlit_app.py
+```
+
+Four tabs: **Fit report**, **Tailored draft**, **Interview prep**, and a **Retrieval explorer** that
+shows BM25, dense and hybrid results side by side (no API key needed). Pick the fictional sample
+candidate or upload your own resume (parsed in memory, never stored), then pick a sample or real
+job post or paste one. Each Claude-backed run shows its latency, token count and cost.
+
+API keys: a visitor can paste their own key, used only for their session. A deployment can also set
+`ANTHROPIC_API_KEY` as a secret; each session then gets `JOBCOPILOT_DEMO_RUNS` runs (default 5)
+so a public demo cannot run up the bill.
+
+### Deploy
+
+- **Streamlit Community Cloud** (free): New app → this repo → main file `app/streamlit_app.py`,
+  Python 3.12. Optionally add `ANTHROPIC_API_KEY` under Secrets. Dependencies come from
+  `requirements.txt`.
+- **Docker** (Render, Fly.io, Hugging Face Spaces): the `Dockerfile` bakes in the embedding model
+  and serves on `$PORT`.
 
 ## Quick start
 
@@ -147,5 +171,6 @@ and hallucinated-strength rate (labeled gaps the model called a match). To fill 
       number checks, interview questions and STAR grading with resume cross-checks.
 - [ ] **Open experiments:** measure the reranker, LLM query rewriting for inference-style
       requirements, fill in the end-to-end tables, LLM-judge agreement with hand labels (Cohen's kappa).
-- [ ] **Week 4:** FastAPI service, Streamlit UI, deploy on Render or Fly.io, latency and
-      cost per report in the results table, a 2-minute demo video.
+- [x] **Week 4:** Streamlit app with per-session keys, demo run limit and per-run cost readout;
+      Streamlit Cloud and Docker deploy config; headless app tests in CI.
+- [ ] **Next:** live demo link, a 2-minute demo video, measured cost per report in the results table.
