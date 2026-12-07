@@ -1,0 +1,562 @@
+{
+ "docs": [
+  "data/private/aniket_resume.pdf"
+ ],
+ "jobs": {
+  "lynx_ai_engineer": "data/jobs/lynx_ai_engineer.md",
+  "trackmind_junior_ai": "data/jobs/trackmind_junior_ai.md",
+  "aera_associate_ds": "data/jobs/aera_associate_ds.md",
+  "weekday_data_scientist": "data/jobs/weekday_data_scientist.md",
+  "koireader_cv_engineer": "data/jobs/koireader_cv_engineer.md",
+  "bosch_research_cv": "data/jobs/bosch_research_cv.md",
+  "jobgether_remote_ai": "data/jobs/jobgether_remote_ai.md"
+ },
+ "requirements": [
+  {
+   "id": "L1",
+   "job": "lynx_ai_engineer",
+   "priority": "must",
+   "text": "Working knowledge of LLM APIs such as OpenAI or Anthropic and an agentic or RAG framework like LangChain or LlamaIndex.",
+   "relevant": [],
+   "verdict": "gap"
+  },
+  {
+   "id": "L2",
+   "job": "lynx_ai_engineer",
+   "priority": "must",
+   "text": "Implement and tune RAG pipelines: embeddings, chunking, vector retrieval and retrieval evaluation.",
+   "relevant": [],
+   "verdict": "gap"
+  },
+  {
+   "id": "L3",
+   "job": "lynx_ai_engineer",
+   "priority": "must",
+   "text": "Solid Python with version control, testing and REST API experience.",
+   "relevant": [
+    "aniket_resume:technical-skills:2",
+    "aniket_resume:technical-skills:3"
+   ],
+   "verdict": "partial"
+  },
+  {
+   "id": "L4",
+   "job": "lynx_ai_engineer",
+   "priority": "must",
+   "text": "Familiarity with vector databases or embedding-based search.",
+   "relevant": [],
+   "verdict": "gap"
+  },
+  {
+   "id": "L5",
+   "job": "lynx_ai_engineer",
+   "priority": "must",
+   "text": "Debug and improve AI systems using evaluation results and production feedback.",
+   "relevant": [
+    "aniket_resume:work-experience:5",
+    "aniket_resume:technical-skills:1"
+   ],
+   "verdict": "partial"
+  },
+  {
+   "id": "L6",
+   "job": "lynx_ai_engineer",
+   "priority": "must",
+   "text": "Strong communication with cross-functional and client-facing teams.",
+   "relevant": [],
+   "verdict": "gap"
+  },
+  {
+   "id": "L7",
+   "job": "lynx_ai_engineer",
+   "priority": "must",
+   "text": "2 to 4 years of software or ML engineering experience.",
+   "relevant": [
+    "aniket_resume:professional-summary:1",
+    "aniket_resume:work-experience:1"
+   ],
+   "verdict": "gap"
+  },
+  {
+   "id": "T1",
+   "job": "trackmind_junior_ai",
+   "priority": "must",
+   "text": "6 months to 2 years of AI/ML or software development experience.",
+   "relevant": [
+    "aniket_resume:professional-summary:1",
+    "aniket_resume:work-experience:1"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "T2",
+   "job": "trackmind_junior_ai",
+   "priority": "must",
+   "text": "Solid Python and programming fundamentals.",
+   "relevant": [
+    "aniket_resume:technical-skills:2"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "T3",
+   "job": "trackmind_junior_ai",
+   "priority": "must",
+   "text": "Understanding of AI/ML concepts and model evaluation.",
+   "relevant": [
+    "aniket_resume:technical-skills:1",
+    "aniket_resume:work-experience:5",
+    "aniket_resume:professional-summary:1"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "T4",
+   "job": "trackmind_junior_ai",
+   "priority": "must",
+   "text": "Hands-on experience with NumPy, Pandas and Scikit-learn.",
+   "relevant": [
+    "aniket_resume:technical-skills:2",
+    "aniket_resume:projects:2",
+    "aniket_resume:projects:4"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "T5",
+   "job": "trackmind_junior_ai",
+   "priority": "must",
+   "text": "Good grasp of HTML, CSS and JavaScript.",
+   "relevant": [],
+   "verdict": "gap"
+  },
+  {
+   "id": "T6",
+   "job": "trackmind_junior_ai",
+   "priority": "nice",
+   "text": "Understanding of generative AI and large language models.",
+   "relevant": [],
+   "verdict": "gap"
+  },
+  {
+   "id": "T7",
+   "job": "trackmind_junior_ai",
+   "priority": "nice",
+   "text": "REST API and SQL or database knowledge.",
+   "relevant": [
+    "aniket_resume:technical-skills:2",
+    "aniket_resume:projects:4"
+   ],
+   "verdict": "partial"
+  },
+  {
+   "id": "T8",
+   "job": "trackmind_junior_ai",
+   "priority": "nice",
+   "text": "React or Angular, and prompt engineering, RAG or LangChain.",
+   "relevant": [],
+   "verdict": "gap"
+  },
+  {
+   "id": "A1",
+   "job": "aera_associate_ds",
+   "priority": "must",
+   "text": "Degree in computer science, statistics, mathematics, data science or a similar quantitative field.",
+   "relevant": [
+    "aniket_resume:education:1",
+    "aniket_resume:education:2"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "A2",
+   "job": "aera_associate_ds",
+   "priority": "must",
+   "text": "Strong Python for data analysis with pandas, NumPy and scikit-learn; TensorFlow or PyTorch a plus.",
+   "relevant": [
+    "aniket_resume:technical-skills:2",
+    "aniket_resume:technical-skills:1"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "A3",
+   "job": "aera_associate_ds",
+   "priority": "must",
+   "text": "Exploratory data analysis and statistical analysis on messy datasets.",
+   "relevant": [
+    "aniket_resume:technical-skills:2",
+    "aniket_resume:projects:2"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "A4",
+   "job": "aera_associate_ds",
+   "priority": "must",
+   "text": "Good working knowledge of SQL, joining and transforming data from multiple sources.",
+   "relevant": [
+    "aniket_resume:technical-skills:2",
+    "aniket_resume:projects:4"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "A5",
+   "job": "aera_associate_ds",
+   "priority": "must",
+   "text": "Build and compare models such as regression, tree-based models, time series and clustering.",
+   "relevant": [
+    "aniket_resume:technical-skills:2",
+    "aniket_resume:work-experience:8"
+   ],
+   "verdict": "partial"
+  },
+  {
+   "id": "A6",
+   "job": "aera_associate_ds",
+   "priority": "must",
+   "text": "Explain findings to technical and non-technical audiences with visuals and written summaries.",
+   "relevant": [
+    "aniket_resume:work-experience:7",
+    "aniket_resume:projects:2",
+    "aniket_resume:projects:4"
+   ],
+   "verdict": "partial"
+  },
+  {
+   "id": "A7",
+   "job": "aera_associate_ds",
+   "priority": "nice",
+   "text": "Exposure to production ML systems: APIs, scheduling, CI/CD and monitoring.",
+   "relevant": [
+    "aniket_resume:work-experience:2",
+    "aniket_resume:work-experience:4"
+   ],
+   "verdict": "partial"
+  },
+  {
+   "id": "A8",
+   "job": "aera_associate_ds",
+   "priority": "nice",
+   "text": "Experience with AWS, GCP or Azure, or distributed frameworks like Spark.",
+   "relevant": [],
+   "verdict": "gap"
+  },
+  {
+   "id": "A9",
+   "job": "aera_associate_ds",
+   "priority": "nice",
+   "text": "Domain experience in supply chain, logistics or operations.",
+   "relevant": [
+    "aniket_resume:work-experience:2"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "W1",
+   "job": "weekday_data_scientist",
+   "priority": "must",
+   "text": "1+ years in applied ML, NLP or data science.",
+   "relevant": [
+    "aniket_resume:professional-summary:1",
+    "aniket_resume:work-experience:1",
+    "aniket_resume:work-experience:6"
+   ],
+   "verdict": "partial"
+  },
+  {
+   "id": "W2",
+   "job": "weekday_data_scientist",
+   "priority": "must",
+   "text": "Strong Python with PyTorch, Hugging Face Transformers, sentence-transformers, pandas and scikit-learn.",
+   "relevant": [
+    "aniket_resume:technical-skills:1",
+    "aniket_resume:technical-skills:2"
+   ],
+   "verdict": "partial"
+  },
+  {
+   "id": "W3",
+   "job": "weekday_data_scientist",
+   "priority": "must",
+   "text": "Fine-tuning models on custom datasets for entity recognition or classification.",
+   "relevant": [
+    "aniket_resume:work-experience:3"
+   ],
+   "verdict": "partial"
+  },
+  {
+   "id": "W4",
+   "job": "weekday_data_scientist",
+   "priority": "must",
+   "text": "LLM fine-tuning with parameter-efficient methods such as LoRA or QLoRA.",
+   "relevant": [],
+   "verdict": "gap"
+  },
+  {
+   "id": "W5",
+   "job": "weekday_data_scientist",
+   "priority": "must",
+   "text": "Understanding of embeddings, semantic search and information retrieval.",
+   "relevant": [],
+   "verdict": "gap"
+  },
+  {
+   "id": "W6",
+   "job": "weekday_data_scientist",
+   "priority": "must",
+   "text": "SQL skills and analysis of large datasets.",
+   "relevant": [
+    "aniket_resume:technical-skills:2",
+    "aniket_resume:projects:2"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "W7",
+   "job": "weekday_data_scientist",
+   "priority": "must",
+   "text": "Model evaluation, sampling, statistical significance and metric selection.",
+   "relevant": [
+    "aniket_resume:technical-skills:2",
+    "aniket_resume:work-experience:5",
+    "aniket_resume:education:2"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "W8",
+   "job": "weekday_data_scientist",
+   "priority": "must",
+   "text": "Docker, experiment tracking, and GPU training or serving on AWS.",
+   "relevant": [],
+   "verdict": "gap"
+  },
+  {
+   "id": "W9",
+   "job": "weekday_data_scientist",
+   "priority": "nice",
+   "text": "pgvector, ONNX, vLLM or AWS SageMaker.",
+   "relevant": [
+    "aniket_resume:work-experience:4",
+    "aniket_resume:technical-skills:1"
+   ],
+   "verdict": "partial"
+  },
+  {
+   "id": "K1",
+   "job": "koireader_cv_engineer",
+   "priority": "must",
+   "text": "Strong Python skills, including writing fault-tolerant code.",
+   "relevant": [
+    "aniket_resume:technical-skills:2"
+   ],
+   "verdict": "partial"
+  },
+  {
+   "id": "K2",
+   "job": "koireader_cv_engineer",
+   "priority": "must",
+   "text": "Deep familiarity with image processing, OpenCV, SciPy and NumPy.",
+   "relevant": [
+    "aniket_resume:technical-skills:1",
+    "aniket_resume:technical-skills:2",
+    "aniket_resume:work-experience:2"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "K3",
+   "job": "koireader_cv_engineer",
+   "priority": "must",
+   "text": "Understanding of how to optimise data processing pipelines.",
+   "relevant": [
+    "aniket_resume:work-experience:4"
+   ],
+   "verdict": "partial"
+  },
+  {
+   "id": "K4",
+   "job": "koireader_cv_engineer",
+   "priority": "must",
+   "text": "Solid grounding in geometry, statistics and complex algorithm design.",
+   "relevant": [
+    "aniket_resume:education:2",
+    "aniket_resume:technical-skills:1",
+    "aniket_resume:work-experience:2"
+   ],
+   "verdict": "partial"
+  },
+  {
+   "id": "K5",
+   "job": "koireader_cv_engineer",
+   "priority": "nice",
+   "text": "Keras, TensorFlow, PyTorch or TensorRT.",
+   "relevant": [
+    "aniket_resume:technical-skills:1"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "K6",
+   "job": "koireader_cv_engineer",
+   "priority": "nice",
+   "text": "Nvidia DeepStream.",
+   "relevant": [],
+   "verdict": "gap"
+  },
+  {
+   "id": "K7",
+   "job": "koireader_cv_engineer",
+   "priority": "nice",
+   "text": "Docker, Kubernetes and Git.",
+   "relevant": [
+    "aniket_resume:technical-skills:3"
+   ],
+   "verdict": "partial"
+  },
+  {
+   "id": "B1",
+   "job": "bosch_research_cv",
+   "priority": "must",
+   "text": "At least 3 years of professional or applied research experience in computer vision or deep learning.",
+   "relevant": [
+    "aniket_resume:professional-summary:1",
+    "aniket_resume:work-experience:1"
+   ],
+   "verdict": "gap"
+  },
+  {
+   "id": "B2",
+   "job": "bosch_research_cv",
+   "priority": "must",
+   "text": "Strong Python and PyTorch, with NumPy, pandas, OpenCV and scikit-learn.",
+   "relevant": [
+    "aniket_resume:technical-skills:1",
+    "aniket_resume:technical-skills:2"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "B3",
+   "job": "bosch_research_cv",
+   "priority": "must",
+   "text": "Computer vision tasks such as classification, object detection, segmentation or anomaly detection.",
+   "relevant": [
+    "aniket_resume:work-experience:2",
+    "aniket_resume:work-experience:3",
+    "aniket_resume:technical-skills:1"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "B4",
+   "job": "bosch_research_cv",
+   "priority": "must",
+   "text": "Evaluate models with precision, recall and F1, and tune decision thresholds.",
+   "relevant": [
+    "aniket_resume:work-experience:5",
+    "aniket_resume:technical-skills:1"
+   ],
+   "verdict": "partial"
+  },
+  {
+   "id": "B5",
+   "job": "bosch_research_cv",
+   "priority": "must",
+   "text": "Hands-on experience with generative image methods such as diffusion models, GANs or VAEs.",
+   "relevant": [],
+   "verdict": "gap"
+  },
+  {
+   "id": "B6",
+   "job": "bosch_research_cv",
+   "priority": "must",
+   "text": "Postgraduate degree (MS, M.Tech or PhD) in computer science, AI, data science or a related field.",
+   "relevant": [
+    "aniket_resume:education:1"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "B7",
+   "job": "bosch_research_cv",
+   "priority": "nice",
+   "text": "Model optimisation for edge or constrained hardware: quantisation, TensorRT or ONNX Runtime.",
+   "relevant": [
+    "aniket_resume:work-experience:4",
+    "aniket_resume:professional-summary:1",
+    "aniket_resume:technical-skills:1"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "B8",
+   "job": "bosch_research_cv",
+   "priority": "nice",
+   "text": "Experience with large real-world image datasets beyond academic benchmarks.",
+   "relevant": [
+    "aniket_resume:work-experience:3"
+   ],
+   "verdict": "strong"
+  },
+  {
+   "id": "G1",
+   "job": "jobgether_remote_ai",
+   "priority": "must",
+   "text": "4+ years in AI, machine learning or software engineering.",
+   "relevant": [
+    "aniket_resume:professional-summary:1",
+    "aniket_resume:work-experience:1"
+   ],
+   "verdict": "gap"
+  },
+  {
+   "id": "G2",
+   "job": "jobgether_remote_ai",
+   "priority": "must",
+   "text": "Hands-on experience with generative AI and LLM-based systems.",
+   "relevant": [],
+   "verdict": "gap"
+  },
+  {
+   "id": "G3",
+   "job": "jobgether_remote_ai",
+   "priority": "must",
+   "text": "Strong backend Python with FastAPI or Django.",
+   "relevant": [
+    "aniket_resume:technical-skills:2"
+   ],
+   "verdict": "partial"
+  },
+  {
+   "id": "G4",
+   "job": "jobgether_remote_ai",
+   "priority": "must",
+   "text": "Practical experience with RAG, embeddings, vector databases and retrieval systems.",
+   "relevant": [],
+   "verdict": "gap"
+  },
+  {
+   "id": "G5",
+   "job": "jobgether_remote_ai",
+   "priority": "must",
+   "text": "Deploying AI services on AWS, GCP or Azure.",
+   "relevant": [],
+   "verdict": "gap"
+  },
+  {
+   "id": "G6",
+   "job": "jobgether_remote_ai",
+   "priority": "must",
+   "text": "MLOps, model evaluation and performance optimisation.",
+   "relevant": [
+    "aniket_resume:work-experience:4",
+    "aniket_resume:work-experience:5",
+    "aniket_resume:technical-skills:1"
+   ],
+   "verdict": "partial"
+  }
+ ]
+}
