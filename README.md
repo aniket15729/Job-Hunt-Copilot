@@ -56,19 +56,61 @@ streamlit run app/streamlit_app.py
 ```
 
 Four tabs: **Fit report**, **Tailored draft**, **Interview prep**, and a **Retrieval explorer** that
-shows BM25, dense and hybrid results side by side (no API key needed). Pick the fictional sample
+shows BM25, dense and hybrid results side by side (never needs a model). Pick the fictional sample
 candidate or upload your own resume (parsed in memory, never stored), then pick a sample or real
-job post or paste one. Each Claude-backed run shows its latency, token count and cost.
+job post or paste one. Each live run shows its latency, token count and cost.
 
-API keys: a visitor can paste their own key, used only for their session. A deployment can also set
-`ANTHROPIC_API_KEY` as a secret; each session then gets `JOBCOPILOT_DEMO_RUNS` runs (default 5)
-so a public demo cannot run up the bill.
+The app is free to run. Pick an engine in the sidebar:
+
+| Engine | Cost | Covers |
+|---|---|---|
+| **Free demo** (default) | none | Precomputed results for the fictional sample candidate and the 10 bundled job posts, clearly labeled as precomputed. No API calls. |
+| **Claude (your API key)** | the visitor's own | Any resume and any job post. The key is used for that session only, never stored. |
+| **Local model (Ollama)** | none | Any resume and any job post, on your own machine. Nothing leaves it. |
+
+The deployed app never spends a key from its own environment, so a public demo cannot bill you.
+To let it use `ANTHROPIC_API_KEY` from your environment when you run it yourself, set
+`JOBCOPILOT_USE_ENV_KEY=1`.
+
+### Free live analysis on your own machine (Ollama)
+
+For your own resume and new job posts at no cost:
+
+```bash
+# 1. Install Ollama from https://ollama.com/download, then pull a model (about 5 GB)
+ollama pull qwen3:8b
+
+# 2. Run the app (or any CLI command) against it
+JOBCOPILOT_BACKEND=ollama streamlit run app/streamlit_app.py
+JOBCOPILOT_BACKEND=ollama jobcopilot fit --docs data/private/my_resume.pdf --job job.md
+```
+
+`OLLAMA_MODEL` picks another model (a bigger one such as `qwen3:14b` gives better judgments if your
+machine can run it) and `OLLAMA_HOST` points at a different server. The app also offers the local
+engine whenever Ollama is running. Outputs are constrained to the same JSON schemas, and the same
+code-side citation and number checks run on them, so a weaker model shows up as more flagged
+sentences and downgraded verdicts rather than as invented claims. Expect lower quality than Claude
+and a minute or so per report on a laptop.
+
+### Rebuilding the free demo
+
+The demo's results live in `data/demo/*.json`. Each file records hashes of the sample resume and job
+post it came from; if either changes, the app ignores that file until it is rebuilt. Rebuild with
+either:
+
+```bash
+JOBCOPILOT_BACKEND=ollama python scripts/build_demo_cache.py   # free, local model
+python scripts/build_demo_cache.py                              # Claude, one-time cost (~40 calls)
+```
+
+or run the **build-demo-cache** GitHub Action (Actions tab), which uses an `ANTHROPIC_API_KEY`
+repository secret and commits the result. The script only ever reads `data/sample/resume.md`, never
+`data/private`, because the output is public.
 
 ### Deploy
 
 - **Streamlit Community Cloud** (free): New app → this repo → main file `app/streamlit_app.py`,
-  Python 3.12. Optionally add `ANTHROPIC_API_KEY` under Secrets. Dependencies come from
-  `requirements.txt`.
+  Python 3.12. No secrets needed. Dependencies come from `requirements.txt`.
 - **Docker** (Render, Fly.io, Hugging Face Spaces): the `Dockerfile` bakes in the embedding model
   and serves on `$PORT`.
 
@@ -171,6 +213,7 @@ and hallucinated-strength rate (labeled gaps the model called a match). To fill 
       number checks, interview questions and STAR grading with resume cross-checks.
 - [ ] **Open experiments:** measure the reranker, LLM query rewriting for inference-style
       requirements, fill in the end-to-end tables, LLM-judge agreement with hand labels (Cohen's kappa).
-- [x] **Week 4:** Streamlit app with per-session keys, demo run limit and per-run cost readout;
+- [x] **Week 4:** Streamlit app with per-session keys, a free precomputed demo, a free local-model
+      backend (Ollama) and per-run cost readout;
       Streamlit Cloud and Docker deploy config; headless app tests in CI.
 - [ ] **Next:** live demo link, a 2-minute demo video, measured cost per report in the results table.

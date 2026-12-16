@@ -1,0 +1,35 @@
+# Builds the precomputed outputs the free demo serves (data/demo/*.json) and
+# commits them to the branch you run it on. Needs a repository secret named
+# ANTHROPIC_API_KEY (Settings > Secrets and variables > Actions). One-time cost:
+# about 40 Claude calls for the 10 bundled job posts. Only the fictional sample
+# resume is used.
+name: build-demo-cache
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild files that are already up to date"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - run: python scripts/build_demo_cache.py ${{ inputs.force && '--force' || '' }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - name: Commit the cache
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/demo
+          git diff --cached --quiet && echo "No changes" && exit 0
+          git commit -m "Rebuild free demo cache"
+          git push
