@@ -48,9 +48,8 @@ def stubs(monkeypatch):
     monkeypatch.setattr(llm, "parse", fake_parse)
     for mod in ("fit_gap", "drafts", "interview"):
         monkeypatch.setattr(f"jobcopilot.{mod}.llm.parse", fake_parse)
-    monkeypatch.setattr(llm, "ollama_available", lambda timeout=1.0: False)
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.delenv("JOBCOPILOT_BACKEND", raising=False)
+    for var in ("ANTHROPIC_API_KEY", "JOBCOPILOT_BACKEND", "GEMINI_API_KEY", "JOBCOPILOT_USE_ENV_KEY"):
+        monkeypatch.delenv(var, raising=False)
 
 
 @pytest.fixture
@@ -131,10 +130,26 @@ def test_claude_needs_a_pasted_key_and_ignores_server_key(monkeypatch):
     assert at.metric[0].value == "67%"
 
 
-def test_local_engine_offered_when_backend_is_ollama(monkeypatch):
-    monkeypatch.setenv("JOBCOPILOT_BACKEND", "ollama")
+def test_gemini_is_default_when_key_is_set(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "g-key")
     at = st_testing.AppTest.from_file(APP, default_timeout=60).run()
-    assert at.sidebar.radio[1].value.startswith("Local model")
+    assert at.sidebar.radio[1].value == "Gemini (free)"
     click(at, "Analyze fit")
     assert CALLS == ["RequirementList", "AssessmentList"]
-    assert any("free" in c.value for c in at.caption)
+    assert any("Gemini call(s)" in c.value and "free tier" in c.value for c in at.caption)
+
+
+def test_gemini_quota_falls_back_to_precomputed(monkeypatch, demo_cache):
+    monkeypatch.setenv("GEMINI_API_KEY", "g-key")
+
+    def limited(**kw):
+        raise llm.RateLimited("quota", 30)
+
+    for mod in ("fit_gap", "drafts", "interview"):
+        monkeypatch.setattr(f"jobcopilot.{mod}.llm.parse", limited)
+    at = st_testing.AppTest.from_file(APP, default_timeout=60).run()
+    pick_job(at, "Harborline")
+    click(at, "Analyze fit")
+    assert any("quota is used up" in w.value for w in at.warning)
+    assert any("Precomputed result" in i.value for i in at.info)
+    assert at.metric[0].value == "67%"

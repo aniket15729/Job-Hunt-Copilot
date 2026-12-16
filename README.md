@@ -64,53 +64,44 @@ The app is free to run. Pick an engine in the sidebar:
 
 | Engine | Cost | Covers |
 |---|---|---|
-| **Free demo** (default) | none | Precomputed results for the fictional sample candidate and the 10 bundled job posts, clearly labeled as precomputed. No API calls. |
+| **Gemini (free)** (default when a key is set) | none, Google's free tier | Any resume and any job post, live. |
+| **Free demo** | none | Precomputed results for the fictional sample candidate and the 10 bundled job posts, labeled as precomputed. No API calls. |
 | **Claude (your API key)** | the visitor's own | Any resume and any job post. The key is used for that session only, never stored. |
-| **Local model (Ollama)** | none | Any resume and any job post, on your own machine. Nothing leaves it. |
 
-The deployed app never spends a key from its own environment, so a public demo cannot bill you.
-To let it use `ANTHROPIC_API_KEY` from your environment when you run it yourself, set
-`JOBCOPILOT_USE_ENV_KEY=1`.
+If the free Gemini quota runs out, the app says so and shows the precomputed result for bundled
+jobs. The same citation and number checks run on every engine's output. The app never spends
+`ANTHROPIC_API_KEY` from its own environment, so a public deployment cannot bill you; set
+`JOBCOPILOT_USE_ENV_KEY=1` to allow it when you run the app yourself.
 
-### Free live analysis on your own machine (Ollama)
+### Turn on free Gemini
 
-For your own resume and new job posts at no cost:
+1. Create a key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey). Keep the
+   project it belongs to on the free tier (do not enable billing on it) and it costs nothing.
+2. Streamlit Community Cloud: app → Settings → Secrets, add `GEMINI_API_KEY = "your-key"`.
+   Running locally: `export GEMINI_API_KEY=your-key` (or put it in `.streamlit/secrets.toml`).
+3. CLI: `JOBCOPILOT_BACKEND=gemini jobcopilot fit --docs resume.pdf --job job.md`.
 
-```bash
-# 1. Install Ollama from https://ollama.com/download, then pull a model (about 5 GB)
-ollama pull qwen3:8b
-
-# 2. Run the app (or any CLI command) against it
-JOBCOPILOT_BACKEND=ollama streamlit run app/streamlit_app.py
-JOBCOPILOT_BACKEND=ollama jobcopilot fit --docs data/private/my_resume.pdf --job job.md
-```
-
-`OLLAMA_MODEL` picks another model (a bigger one such as `qwen3:14b` gives better judgments if your
-machine can run it) and `OLLAMA_HOST` points at a different server. The app also offers the local
-engine whenever Ollama is running. Outputs are constrained to the same JSON schemas, and the same
-code-side citation and number checks run on them, so a weaker model shows up as more flagged
-sentences and downgraded verdicts rather than as invented claims. Expect lower quality than Claude
-and a minute or so per report on a laptop.
+`GEMINI_MODEL` picks another model (default `gemini-3.8-flash`). Google may use free-tier requests
+to improve its products, so the app tells visitors that before they upload a resume. Free-tier
+limits are per minute and per day; your current numbers are in AI Studio.
 
 ### Rebuilding the free demo
 
 The demo's results live in `data/demo/*.json`. Each file records hashes of the sample resume and job
-post it came from; if either changes, the app ignores that file until it is rebuilt. Rebuild with
-either:
+post it came from; if either changes, the app ignores that file until it is rebuilt. Rebuild with:
 
 ```bash
-JOBCOPILOT_BACKEND=ollama python scripts/build_demo_cache.py   # free, local model
-python scripts/build_demo_cache.py                              # Claude, one-time cost (~40 calls)
+JOBCOPILOT_BACKEND=gemini GEMINI_API_KEY=... python scripts/build_demo_cache.py   # free
 ```
 
-or run the **build-demo-cache** GitHub Action (Actions tab), which uses an `ANTHROPIC_API_KEY`
+or run the **build-demo-cache** GitHub Action (Actions tab), which uses a `GEMINI_API_KEY`
 repository secret and commits the result. The script only ever reads `data/sample/resume.md`, never
 `data/private`, because the output is public.
 
 ### Deploy
 
 - **Streamlit Community Cloud** (free): New app → this repo → main file `app/streamlit_app.py`,
-  Python 3.12. No secrets needed. Dependencies come from `requirements.txt`.
+  Python 3.12. Add `GEMINI_API_KEY` under Secrets for free live analysis. Dependencies come from `requirements.txt`.
 - **Docker** (Render, Fly.io, Hugging Face Spaces): the `Dockerfile` bakes in the embedding model
   and serves on `$PORT`.
 
@@ -213,7 +204,7 @@ and hallucinated-strength rate (labeled gaps the model called a match). To fill 
       number checks, interview questions and STAR grading with resume cross-checks.
 - [ ] **Open experiments:** measure the reranker, LLM query rewriting for inference-style
       requirements, fill in the end-to-end tables, LLM-judge agreement with hand labels (Cohen's kappa).
-- [x] **Week 4:** Streamlit app with per-session keys, a free precomputed demo, a free local-model
-      backend (Ollama) and per-run cost readout;
+- [x] **Week 4:** Streamlit app with per-session keys, free live analysis on Gemini, a
+      precomputed demo fallback and per-run cost readout;
       Streamlit Cloud and Docker deploy config; headless app tests in CI.
 - [ ] **Next:** live demo link, a 2-minute demo video, measured cost per report in the results table.

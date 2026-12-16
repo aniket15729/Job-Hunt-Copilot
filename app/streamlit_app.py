@@ -2,16 +2,16 @@
 
   streamlit run app/streamlit_app.py
 
-Free to run. Three engines for the fit report, tailored draft and interview prep:
+Free to run. Engines for the fit report, tailored draft and interview prep:
 
-- Free demo (default): precomputed outputs for the fictional sample candidate and
-  the bundled job posts (data/demo, built by scripts/build_demo_cache.py). No key,
-  no API calls, no cost.
+- Gemini (free): live analysis of any resume and job post on the Gemini API free
+  tier. On when GEMINI_API_KEY is set as a Streamlit secret or environment variable.
+- Free demo: precomputed outputs for the fictional sample candidate and the bundled
+  job posts (data/demo, built by scripts/build_demo_cache.py). No API calls. Also
+  the fallback when the free Gemini quota runs out.
 - Claude: a visitor pastes their own key, used for their session only and never
-  stored. The app never spends a key from the server environment unless
+  stored. The app never spends ANTHROPIC_API_KEY from its environment unless
   JOBCOPILOT_USE_ENV_KEY=1 is set (for running it yourself).
-- Local model (Ollama): free and private, for running the app on your own machine.
-  Offered when Ollama answers at OLLAMA_HOST, or when JOBCOPILOT_BACKEND=ollama.
 
 The retrieval explorer never needs a model.
 """
@@ -39,7 +39,18 @@ SAMPLE_RESUME = ROOT / "data/sample/resume.md"
 JOB_FILES = sorted((ROOT / "data/sample").glob("job_*.md")) + sorted((ROOT / "data/jobs").glob("*.md"))
 DEMO_DIR = Path(os.environ.get("JOBCOPILOT_DEMO_DIR", ROOT / "data/demo"))
 USE_ENV_KEY = os.environ.get("JOBCOPILOT_USE_ENV_KEY") == "1" and bool(os.environ.get("ANTHROPIC_API_KEY"))
-DEMO, CLAUDE, LOCAL = "Free demo (precomputed)", "Claude (your API key)", "Local model (Ollama, free)"
+GEMINI, DEMO, CLAUDE = "Gemini (free)", "Free demo (precomputed)", "Claude (your API key)"
+
+
+def secret(name: str) -> str | None:
+    try:
+        value = st.secrets.get(name)
+    except Exception:  # no secrets file
+        value = None
+    return value or os.environ.get(name) or None
+
+
+GEMINI_KEY = secret("GEMINI_API_KEY")
 ICON = {"strong": "✅", "partial": "🟡", "gap": "❌"}
 
 st.set_page_config(page_title="Job Hunt Copilot", page_icon="🧭", layout="wide")
@@ -59,11 +70,6 @@ def chunks_from_upload(name: str, data: bytes) -> list[Chunk]:
 @st.cache_resource(show_spinner="Building the search index…")
 def retriever_for(key: str, kind: str, _chunks: tuple[Chunk, ...]):
     return build_retriever(kind, list(_chunks))
-
-
-@st.cache_data(ttl=30, show_spinner=False)
-def ollama_up() -> bool:
-    return llm.ollama_available(timeout=0.5)
 
 
 def job_label(p: Path) -> str:
@@ -93,14 +99,11 @@ with st.sidebar:
                         help="hybrid = keyword (BM25) + embeddings, fused with reciprocal rank fusion")
 
     st.header("Model")
-    engines = [DEMO, CLAUDE]
-    env_backend = llm.backend()
-    if env_backend == "ollama" or ollama_up():
-        engines.append(LOCAL)
-    default = LOCAL if env_backend == "ollama" and LOCAL in engines else (CLAUDE if USE_ENV_KEY else DEMO)
+    engines = ([GEMINI] if GEMINI_KEY else []) + [DEMO, CLAUDE]
+    default = CLAUDE if USE_ENV_KEY else engines[0]
     engine = st.radio("Engine", engines, index=engines.index(default),
-                      help="The free demo serves results precomputed for the sample candidate and bundled jobs. "
-                           "For your own resume or job post, use your Claude key or a local model.")
+                      help="Gemini runs live on Google's free tier. The free demo serves results precomputed for "
+                           "the sample candidate and bundled jobs. Claude uses your own API key.")
     user_key = ""
     if engine == CLAUDE:
         user_key = st.text_input("Your Anthropic API key", type="password",
@@ -112,10 +115,11 @@ with st.sidebar:
             st.caption("Using the key from this machine's environment.")
         else:
             st.caption("Paste a key to run live analysis. Billed to your Anthropic account.")
-    elif engine == LOCAL:
-        with llm.session(backend="ollama"):
-            local_model = llm.model_name()
-        st.caption(f"Runs {local_model} through Ollama at {llm.ollama_host()}. Free; nothing leaves this machine.")
+    elif engine == GEMINI:
+        with llm.session(backend="gemini"):
+            st.caption(f"Live analysis with {llm.model_name()} on Google's free tier. No cost. If the free "
+                       "quota runs out, bundled jobs fall back to precomputed results. Google may use free-tier "
+                       "requests to improve its products, so upload only what you are happy to share.")
     else:
         st.caption("No key, no cost. Results were generated ahead of time for the fictional sample "
                    "candidate and the bundled job posts.")
@@ -128,7 +132,7 @@ except Exception as e:  # e.g. a model download blocked by the host
 
 
 def can_call() -> bool:
-    if engine == LOCAL:
+    if engine == GEMINI:
         return True
     if engine == CLAUDE and (user_key or USE_ENV_KEY):
         return True
@@ -141,26 +145,34 @@ def run_llm(label: str, fn):
     """Run an LLM-backed feature with the chosen engine, a spinner, error handling and a cost readout."""
     if not can_call():
         return None
-    backend = "ollama" if engine == LOCAL else "claude"
+    backend = "gemini" if engine == GEMINI else "claude"
+    st.session_state["rate_limited"] = False
     try:
-        with st.spinner(label), llm.session(user_key or None, backend=backend) as usage:
+        with st.spinner(label), llm.session(user_key or None, backend=backend, gemini_key=GEMINI_KEY) as usage:
             t0 = time.perf_counter()
             result = fn()
             elapsed = time.perf_counter() - t0
     except anthropic.AuthenticationError:
         st.error("That API key was rejected. Check it and try again.")
         return None
-    except (anthropic.APIError, llm.RefusalError, llm.BackendUnavailable) as e:
+    except llm.RateLimited as e:
+        st.session_state["rate_limited"] = True
+        wait = f" Try again in about {e.retry_after:.0f} seconds." if e.retry_after else " Try again later."
+        st.warning("The free Gemini quota is used up for the moment." + wait +
+                   " You can also pick the free demo, or Claude with your own key.")
+        return None
+    except (anthropic.APIError, llm.RefusalError, llm.BackendError) as e:
         st.error(f"The request failed: {e}")
         return None
-    except ValueError as e:  # e.g. a local model returned JSON that does not fit the schema
-        st.error(f"The model's answer could not be read ({e.__class__.__name__}). Try again or use a larger model.")
+    except ValueError as e:  # the model returned JSON that does not fit the schema
+        st.error(f"The model's answer could not be read ({e.__class__.__name__}). Please try again.")
         return None
     tokens_in = sum(u.input_tokens for u in usage)
     tokens_out = sum(u.output_tokens for u in usage)
     costs = [u.cost_usd for u in usage if u.cost_usd is not None]
-    cost = ", free" if backend == "ollama" else (f", about ${sum(costs):.3f}" if costs else "")
-    st.caption(f"{len(usage)} Claude call(s), {elapsed:.1f}s, {tokens_in:,} in / {tokens_out:,} out tokens{cost}")
+    cost = ", free tier" if backend == "gemini" else (f", about ${sum(costs):.3f}" if costs else "")
+    who = "Gemini" if backend == "gemini" else "Claude"
+    st.caption(f"{len(usage)} {who} call(s), {elapsed:.1f}s, {tokens_in:,} in / {tokens_out:,} out tokens{cost}")
     return result
 
 
@@ -184,27 +196,26 @@ else:
 context = (cache_key, choice, demo.text_hash(job_text), engine)
 
 
-def demo_outputs() -> demo.CachedOutputs | None:
+LIVE_HINT = ("pick Gemini (free) in the sidebar" if GEMINI_KEY else "choose Claude and paste your API key")
+
+
+def demo_outputs(quiet: bool = False) -> demo.CachedOutputs | None:
     """Precomputed outputs for the current choice, or None after showing a note that says why not."""
-    if not is_sample:
-        st.info("The free demo has precomputed results for the fictional sample candidate only. "
-                "To analyze your own resume, choose Claude and paste your API key, or run the app on your "
-                "own machine with a free local model (see the README).")
-        return None
-    if job_path is None:
-        st.info("The free demo only covers the bundled job posts, because results are generated ahead of time. "
-                "Pick one from the list, or choose Claude with your own key (or a local model) to analyze a "
-                "post you paste.")
+    if not is_sample or job_path is None:
+        if not quiet:
+            what = "the fictional sample candidate" if not is_sample else "the bundled job posts"
+            st.info(f"The free demo only covers {what}, because its results are generated ahead of time. "
+                    f"For your own resume or a job post you paste, {LIVE_HINT}.")
         return None
     cached = demo.load(job_path, job_text, SAMPLE_RESUME.read_text(encoding="utf-8"), DEMO_DIR)
-    if cached is None:
-        st.info("No precomputed result for this job post yet. Pick another one, or use your own key.")
+    if cached is None and not quiet:
+        st.info(f"No precomputed result for this job post yet. Pick another one, or {LIVE_HINT}.")
     return cached
 
 
 def precomputed_note(c: demo.CachedOutputs) -> None:
     st.info(f"Precomputed result: generated ahead of time with {c.model} ({c.retriever} retrieval) for the "
-            "fictional sample candidate. No API call was made. For live results, choose another engine.")
+            "fictional sample candidate. No API call was made.")
 
 
 def produce(slot: str, label: str, live_fn, cached_fn) -> None:
@@ -212,9 +223,13 @@ def produce(slot: str, label: str, live_fn, cached_fn) -> None:
     if engine == DEMO:
         c = demo_outputs()
         st.session_state[slot] = (context, cached_fn(c), c) if c else None
-    else:
-        res = run_llm(label, live_fn)
-        st.session_state[slot] = (context, res, None) if res is not None else None
+        return
+    res = run_llm(label, live_fn)
+    if res is None and st.session_state.get("rate_limited"):
+        c = demo_outputs(quiet=True)  # out of free quota: show the precomputed result if there is one
+        st.session_state[slot] = (context, cached_fn(c), c) if c else None
+        return
+    st.session_state[slot] = (context, res, None) if res is not None else None
 
 
 def current(slot: str):
@@ -302,8 +317,7 @@ with prep_tab:
         st.caption("Draw on: " + (", ".join(q.story_ids) or "nothing in your resume; prepare an honest answer"))
         answer = st.text_area("Your answer", height=180, key=f"answer-{pick}")
         if engine == DEMO:
-            st.caption("Grading a practice answer needs a live model: choose Claude with your own key, "
-                       "or run the app locally with a free Ollama model.")
+            st.caption(f"Grading a practice answer needs a live model: {LIVE_HINT}.")
         if st.button("Grade my answer", disabled=not answer.strip() or engine == DEMO):
             res = run_llm("Grading…", lambda: grade(q.question, answer, retriever, documents=chunks))
             if res:

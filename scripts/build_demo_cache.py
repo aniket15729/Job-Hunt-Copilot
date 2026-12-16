@@ -4,10 +4,10 @@ Runs the fit report, tailored draft and interview questions for the fictional
 sample candidate against every bundled job post, and writes data/demo/*.json.
 Commit those files and the deployed app serves them to visitors without a key.
 
-  # free, on your own machine (install Ollama, then `ollama pull qwen3:8b`)
-  JOBCOPILOT_BACKEND=ollama python scripts/build_demo_cache.py
+  # free, with a Gemini key from https://aistudio.google.com/apikey
+  JOBCOPILOT_BACKEND=gemini GEMINI_API_KEY=... python scripts/build_demo_cache.py
 
-  # or with Claude (one-time cost, roughly 30 calls)
+  # or with Claude (one-time cost, about 40 calls)
   ANTHROPIC_API_KEY=... python scripts/build_demo_cache.py
 
 Only the sample resume is ever used: the output is public.
@@ -16,6 +16,7 @@ Only the sample resume is ever used: the output is public.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -43,11 +44,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--only", nargs="*", help="Job file stems to (re)build, e.g. job_cv_mlops lynx_ai_engineer")
     p.add_argument("--force", action="store_true", help="Rebuild files that are already up to date")
     args = p.parse_args(argv)
+    # Free-tier rate limits are per minute: wait them out instead of failing the build.
+    os.environ.setdefault("GEMINI_MAX_RETRY_WAIT", "120")
 
     resume_text = SAMPLE_RESUME.read_text(encoding="utf-8")
     chunks = ingest([SAMPLE_RESUME])
     retriever = build_retriever(args.retriever, chunks)
-    model = llm.model_name() if llm.backend() == "claude" else f"{llm.model_name()} (Ollama)"
+    model = llm.model_name()
     print(f"Backend: {llm.backend()}, model: {model}, retriever: {args.retriever}")
 
     failed = 0

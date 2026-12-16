@@ -1,8 +1,7 @@
 # Builds the precomputed outputs the free demo serves (data/demo/*.json) and
-# commits them to the branch you run it on. Needs a repository secret named
-# ANTHROPIC_API_KEY (Settings > Secrets and variables > Actions). One-time cost:
-# about 40 Claude calls for the 10 bundled job posts. Only the fictional sample
-# resume is used.
+# commits them to the branch you run it on. Free: uses a repository secret
+# named GEMINI_API_KEY (Settings > Secrets and variables > Actions) on the
+# Gemini free tier. Only the fictional sample resume is used.
 name: build-demo-cache
 on:
   workflow_dispatch:
@@ -24,8 +23,10 @@ jobs:
       - run: pip install -e .
       - run: python scripts/build_demo_cache.py ${{ inputs.force && '--force' || '' }}
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          JOBCOPILOT_BACKEND: gemini
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - name: Commit the cache
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

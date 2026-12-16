@@ -42,26 +42,50 @@ def test_committed_cache_is_sample_only():
         assert json.loads(f.read_text())["resume_sha"] == sample_sha, f.name
 
 
-def test_ollama_backend_uses_schema_and_reports_zero_cost(monkeypatch):
+class Resp(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def test_gemini_backend_sends_inline_schema_and_reports_zero_cost(monkeypatch):
     sent = {}
 
-    class Resp(io.BytesIO):
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *a):
-            return False
-
     def fake_urlopen(req, timeout=None):
-        sent.update(json.loads(req.data))
-        body = {"message": {"content": json.dumps({"requirements": [{"id": "R1", "text": "Docker", "priority": "must"}]})},
-                "prompt_eval_count": 10, "eval_count": 5}
+        sent["body"] = json.loads(req.data)
+        sent["key"] = req.get_header("X-goog-api-key")
+        answer = json.dumps({"requirements": [{"id": "R1", "text": "Docker", "priority": "must"}]})
+        body = {"candidates": [{"content": {"parts": [{"text": answer}]}}],
+                "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 5}}
         return Resp(json.dumps(body).encode())
 
     monkeypatch.setattr(llm.urllib.request, "urlopen", fake_urlopen)
-    with llm.session(backend="ollama") as usage:
+    with llm.session(backend="gemini", gemini_key="g-key") as usage:
         out = llm.parse(system="s", user="u", schema=RequirementList)
     assert out.requirements[0].text == "Docker"
-    assert sent["format"] == RequirementList.model_json_schema() and sent["stream"] is False
-    assert usage[0].cost_usd == 0.0 and usage[0].model.startswith("ollama/")
+    schema = sent["body"]["generationConfig"]["responseJsonSchema"]
+    assert "$defs" not in json.dumps(schema) and "$ref" not in json.dumps(schema)
+    assert schema["properties"]["requirements"]["items"]["properties"]["priority"]["enum"] == ["must", "nice"]
+    assert sent["key"] == "g-key" and sent["body"]["systemInstruction"]["parts"][0]["text"] == "s"
+    assert usage[0].cost_usd == 0.0
     assert llm.backend() == "claude"  # override does not leak out of the session
+
+
+def test_gemini_rate_limit_is_raised_when_wait_is_long(monkeypatch):
+    import urllib.error
+
+    def fake_urlopen(req, timeout=None):
+        body = b'{"error": {"code": 429, "details": [{"retryDelay": "40s"}]}}'
+        raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", {}, io.BytesIO(body))
+
+    monkeypatch.setattr(llm.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setenv("GEMINI_MAX_RETRY_WAIT", "8")
+    with llm.session(backend="gemini", gemini_key="g-key"):
+        try:
+            llm.parse(system="s", user="u", schema=RequirementList)
+        except llm.RateLimited as e:
+            assert e.retry_after == 40
+        else:
+            raise AssertionError("expected RateLimited")
