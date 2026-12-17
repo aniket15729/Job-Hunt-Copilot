@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -27,12 +28,17 @@ from pathlib import Path
 import anthropic
 import streamlit as st
 
-from jobcopilot import demo, llm
-from jobcopilot.drafts import draft
-from jobcopilot.fit_gap import assess
-from jobcopilot.ingest import Chunk, chunk_document, ingest, load_text
-from jobcopilot.interview import grade, questions
-from jobcopilot.retrieval import build_retriever
+# Import the package from this checkout, not from site-packages. Streamlit Cloud
+# installs `.[app]` once and does not reinstall it when only code changes, so an
+# installed copy would keep serving old code after every redeploy.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from jobcopilot import demo, llm  # noqa: E402
+from jobcopilot.drafts import draft  # noqa: E402
+from jobcopilot.fit_gap import assess  # noqa: E402
+from jobcopilot.ingest import Chunk, chunk_document, ingest, load_text  # noqa: E402
+from jobcopilot.interview import grade, questions  # noqa: E402
+from jobcopilot.retrieval import build_retriever  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE_RESUME = ROOT / "data/sample/resume.md"
