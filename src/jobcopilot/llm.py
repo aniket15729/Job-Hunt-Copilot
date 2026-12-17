@@ -149,46 +149,89 @@ def _retry_delay(body: str) -> float | None:
     return float(m.group(1)) if m else None
 
 
-def _parse_gemini(*, system: str, user: str, schema: type[T]) -> T:
-    key = gemini_key()
-    if not key:
-        raise BackendError("No Gemini API key. Set GEMINI_API_KEY (get one free at https://aistudio.google.com/apikey).")
-    body = {
+# Gemini 3 thinks at "high" by default, which can take minutes on a long prompt.
+# The app's effort levels map to lighter levels so a request finishes in seconds.
+GEMINI_THINKING = {"low": "low", "medium": "low", "high": "medium"}
+DEFAULT_GEMINI_FALLBACK = "gemini-3.5-flash-lite"
+
+
+def _gemini_body(system: str, user: str, schema: type[BaseModel], model: str, effort: str) -> dict:
+    config: dict = {"responseMimeType": "application/json",
+                    "responseJsonSchema": inline_refs(schema.model_json_schema())}
+    if model.startswith("gemini-3"):
+        level = os.environ.get("GEMINI_THINKING") or GEMINI_THINKING.get(effort, "low")
+        config["thinkingConfig"] = {"thinkingLevel": level}
+    return {
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": [{"text": user}]}],
-        "generationConfig": {"responseMimeType": "application/json",
-                             "responseJsonSchema": inline_refs(schema.model_json_schema())},
+        "generationConfig": config,
     }
-    req = urllib.request.Request(GEMINI_URL.format(model=model_name()), data=json.dumps(body).encode(),
+
+
+def _post_gemini(body: dict, model: str, key: str, timeout: float, max_wait: float) -> dict:
+    req = urllib.request.Request(GEMINI_URL.format(model=model), data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json", "x-goog-api-key": key})
-    # Short waits are retried in place; longer ones surface as RateLimited so the app can fall back.
-    max_wait = float(os.environ.get("GEMINI_MAX_RETRY_WAIT", "8"))
     for attempt in range(4):
         try:
-            with urllib.request.urlopen(req, timeout=180) as r:
-                data = json.loads(r.read())
-            break
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read())
         except urllib.error.HTTPError as e:
             text = e.read().decode(errors="replace")
             if e.code == 429:
                 wait = _retry_delay(text)
+                # Short waits are retried in place; longer ones surface so the app can fall back.
                 if attempt < 3 and wait is not None and wait <= max_wait:
                     time.sleep(wait + 0.5)
                     continue
                 raise RateLimited("The free Gemini quota is used up for now.", wait) from e
             if e.code in (400, 401, 403) and "API key" in text:
                 raise BackendError("The Gemini API key was rejected. Check GEMINI_API_KEY.") from e
-            if e.code in (500, 503) and attempt < 3:
+            if e.code in (500, 502, 503, 504) and attempt < 2:
                 time.sleep(2 * (attempt + 1))
                 continue
-            raise BackendError(f"Gemini error {e.code}: {text[:300]}") from e
+            raise BackendError(f"Gemini error {e.code} from {model}: {text[:300]}") from e
+        except TimeoutError as e:  # the socket read timed out: the model is slow, not unreachable
+            raise _Slow(f"{model} took longer than {timeout:.0f}s") from e
         except (urllib.error.URLError, OSError) as e:
+            if isinstance(getattr(e, "reason", None), TimeoutError):
+                raise _Slow(f"{model} took longer than {timeout:.0f}s") from e
             raise BackendError(f"Could not reach the Gemini API ({e}).") from e
+    raise BackendError(f"Gemini kept failing on {model}.")
+
+
+class _Slow(BackendError):
+    pass
+
+
+def _parse_gemini(*, system: str, user: str, schema: type[T], effort: str = "medium") -> T:
+    key = gemini_key()
+    if not key:
+        raise BackendError("No Gemini API key. Set GEMINI_API_KEY (get one free at https://aistudio.google.com/apikey).")
+    timeout = float(os.environ.get("GEMINI_TIMEOUT", "90"))
+    max_wait = float(os.environ.get("GEMINI_MAX_RETRY_WAIT", "8"))
+    primary = model_name()
+    fallback = os.environ.get("GEMINI_FALLBACK_MODEL", DEFAULT_GEMINI_FALLBACK)
+    models = [primary] + ([fallback] if fallback and fallback != primary else [])
+    errors: list[str] = []
+    data = None
+    for model in models:
+        # A slow model or a full quota on one model moves on to the lighter fallback model.
+        try:
+            data = _post_gemini(_gemini_body(system, user, schema, model, effort), model, key, timeout, max_wait)
+            used = model
+            break
+        except (_Slow, RateLimited) as e:
+            errors.append(str(e))
+            last = e
+    if data is None:
+        if isinstance(last, RateLimited):
+            raise last
+        raise BackendError("Gemini did not answer in time (" + "; ".join(errors) + "). Please try again.")
 
     meta = data.get("usageMetadata", {})
     log = _usage_log.get()
     if log is not None:
-        log.append(Usage(model_name(), meta.get("promptTokenCount", 0),
+        log.append(Usage(used, meta.get("promptTokenCount", 0),
                          meta.get("candidatesTokenCount", 0) + meta.get("thoughtsTokenCount", 0)))
     candidates = data.get("candidates") or []
     if not candidates:
@@ -208,7 +251,7 @@ def parse(*, system: str, user: str, schema: type[T], effort: str = "medium") ->
     on a fallback model inside the same call instead of failing.
     """
     if backend() == "gemini":
-        return _parse_gemini(system=system, user=user, schema=schema)
+        return _parse_gemini(system=system, user=user, schema=schema, effort=effort)
     response = client().beta.messages.parse(
         model=model_name(),
         max_tokens=16000,

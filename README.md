@@ -81,7 +81,10 @@ jobs. The same citation and number checks run on every engine's output. The app 
    Running locally: `export GEMINI_API_KEY=your-key` (or put it in `.streamlit/secrets.toml`).
 3. CLI: `JOBCOPILOT_BACKEND=gemini jobcopilot fit --docs resume.pdf --job job.md`.
 
-`GEMINI_MODEL` picks another model (default `gemini-3.8-flash`). Google may use free-tier requests
+`GEMINI_MODEL` picks another model (default `gemini-3.8-flash`). Requests use a light thinking
+level (`GEMINI_THINKING` overrides it) and time out after `GEMINI_TIMEOUT` seconds (default 90); a
+slow or rate-limited request is retried once on `GEMINI_FALLBACK_MODEL` (default
+`gemini-3.5-flash-lite`). Google may use free-tier requests
 to improve its products, so the app tells visitors that before they upload a resume. Free-tier
 limits are per minute and per day; your current numbers are in AI Studio.
 

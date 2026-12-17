@@ -89,3 +89,38 @@ def test_gemini_rate_limit_is_raised_when_wait_is_long(monkeypatch):
             assert e.retry_after == 40
         else:
             raise AssertionError("expected RateLimited")
+
+
+def test_gemini_slow_model_falls_back_to_lighter_model(monkeypatch):
+    seen = []
+
+    def fake_urlopen(req, timeout=None):
+        body = json.loads(req.data)
+        seen.append((req.full_url, body["generationConfig"].get("thinkingConfig")))
+        if len(seen) == 1:
+            raise TimeoutError("The read operation timed out")
+        answer = json.dumps({"requirements": []})
+        return Resp(json.dumps({"candidates": [{"content": {"parts": [{"text": answer}]}}]}).encode())
+
+    monkeypatch.setattr(llm.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.delenv("GEMINI_FALLBACK_MODEL", raising=False)
+    with llm.session(backend="gemini", gemini_key="g-key") as usage:
+        llm.parse(system="s", user="u", schema=RequirementList, effort="high")
+    assert "gemini-3.8-flash:" in seen[0][0] and "gemini-3.5-flash-lite:" in seen[1][0]
+    assert seen[0][1] == {"thinkingLevel": "medium"}  # never the slow default "high"
+    assert usage[0].model == "gemini-3.5-flash-lite"
+
+
+def test_gemini_timeout_on_every_model_gives_a_clear_error(monkeypatch):
+    def fake_urlopen(req, timeout=None):
+        raise TimeoutError("The read operation timed out")
+
+    monkeypatch.setattr(llm.urllib.request, "urlopen", fake_urlopen)
+    with llm.session(backend="gemini", gemini_key="g-key"):
+        try:
+            llm.parse(system="s", user="u", schema=RequirementList)
+        except llm.BackendError as e:
+            assert "did not answer in time" in str(e)
+        else:
+            raise AssertionError("expected BackendError")
