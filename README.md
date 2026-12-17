@@ -56,19 +56,52 @@ streamlit run app/streamlit_app.py
 ```
 
 Four tabs: **Fit report**, **Tailored draft**, **Interview prep**, and a **Retrieval explorer** that
-shows BM25, dense and hybrid results side by side (no API key needed). Pick the fictional sample
+shows BM25, dense and hybrid results side by side (never needs a model). Pick the fictional sample
 candidate or upload your own resume (parsed in memory, never stored), then pick a sample or real
-job post or paste one. Each Claude-backed run shows its latency, token count and cost.
+job post or paste one. Each live run shows its latency, token count and cost.
 
-API keys: a visitor can paste their own key, used only for their session. A deployment can also set
-`ANTHROPIC_API_KEY` as a secret; each session then gets `JOBCOPILOT_DEMO_RUNS` runs (default 5)
-so a public demo cannot run up the bill.
+The app is free to run. Pick an engine in the sidebar:
+
+| Engine | Cost | Covers |
+|---|---|---|
+| **Gemini (free)** (default when a key is set) | none, Google's free tier | Any resume and any job post, live. |
+| **Free demo** | none | Precomputed results for the fictional sample candidate and the 10 bundled job posts, labeled as precomputed. No API calls. |
+| **Claude (your API key)** | the visitor's own | Any resume and any job post. The key is used for that session only, never stored. |
+
+If the free Gemini quota runs out, the app says so and shows the precomputed result for bundled
+jobs. The same citation and number checks run on every engine's output. The app never spends
+`ANTHROPIC_API_KEY` from its own environment, so a public deployment cannot bill you; set
+`JOBCOPILOT_USE_ENV_KEY=1` to allow it when you run the app yourself.
+
+### Turn on free Gemini
+
+1. Create a key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey). Keep the
+   project it belongs to on the free tier (do not enable billing on it) and it costs nothing.
+2. Streamlit Community Cloud: app → Settings → Secrets, add `GEMINI_API_KEY = "your-key"`.
+   Running locally: `export GEMINI_API_KEY=your-key` (or put it in `.streamlit/secrets.toml`).
+3. CLI: `JOBCOPILOT_BACKEND=gemini jobcopilot fit --docs resume.pdf --job job.md`.
+
+`GEMINI_MODEL` picks another model (default `gemini-3.8-flash`). Google may use free-tier requests
+to improve its products, so the app tells visitors that before they upload a resume. Free-tier
+limits are per minute and per day; your current numbers are in AI Studio.
+
+### Rebuilding the free demo
+
+The demo's results live in `data/demo/*.json`. Each file records hashes of the sample resume and job
+post it came from; if either changes, the app ignores that file until it is rebuilt. Rebuild with:
+
+```bash
+JOBCOPILOT_BACKEND=gemini GEMINI_API_KEY=... python scripts/build_demo_cache.py   # free
+```
+
+or run the **build-demo-cache** GitHub Action (Actions tab), which uses a `GEMINI_API_KEY`
+repository secret and commits the result. The script only ever reads `data/sample/resume.md`, never
+`data/private`, because the output is public.
 
 ### Deploy
 
 - **Streamlit Community Cloud** (free): New app → this repo → main file `app/streamlit_app.py`,
-  Python 3.12. Optionally add `ANTHROPIC_API_KEY` under Secrets. Dependencies come from
-  `requirements.txt`.
+  Python 3.12. Add `GEMINI_API_KEY` under Secrets for free live analysis. Dependencies come from `requirements.txt`.
 - **Docker** (Render, Fly.io, Hugging Face Spaces): the `Dockerfile` bakes in the embedding model
   and serves on `$PORT`.
 
@@ -171,6 +204,7 @@ and hallucinated-strength rate (labeled gaps the model called a match). To fill 
       number checks, interview questions and STAR grading with resume cross-checks.
 - [ ] **Open experiments:** measure the reranker, LLM query rewriting for inference-style
       requirements, fill in the end-to-end tables, LLM-judge agreement with hand labels (Cohen's kappa).
-- [x] **Week 4:** Streamlit app with per-session keys, demo run limit and per-run cost readout;
+- [x] **Week 4:** Streamlit app with per-session keys, free live analysis on Gemini, a
+      precomputed demo fallback and per-run cost readout;
       Streamlit Cloud and Docker deploy config; headless app tests in CI.
 - [ ] **Next:** live demo link, a 2-minute demo video, measured cost per report in the results table.

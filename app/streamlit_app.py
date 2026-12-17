@@ -2,10 +2,18 @@
 
   streamlit run app/streamlit_app.py
 
-Works without an API key for the retrieval explorer. The fit report, tailored
-draft and interview prep call Claude: visitors can paste their own key (used for
-their session only, never stored), or the deployment can set ANTHROPIC_API_KEY
-as a secret, in which case each session gets a small number of runs.
+Free to run. Engines for the fit report, tailored draft and interview prep:
+
+- Gemini (free): live analysis of any resume and job post on the Gemini API free
+  tier. On when GEMINI_API_KEY is set as a Streamlit secret or environment variable.
+- Free demo: precomputed outputs for the fictional sample candidate and the bundled
+  job posts (data/demo, built by scripts/build_demo_cache.py). No API calls. Also
+  the fallback when the free Gemini quota runs out.
+- Claude: a visitor pastes their own key, used for their session only and never
+  stored. The app never spends ANTHROPIC_API_KEY from its environment unless
+  JOBCOPILOT_USE_ENV_KEY=1 is set (for running it yourself).
+
+The retrieval explorer never needs a model.
 """
 
 from __future__ import annotations
@@ -19,7 +27,7 @@ from pathlib import Path
 import anthropic
 import streamlit as st
 
-from jobcopilot import llm
+from jobcopilot import demo, llm
 from jobcopilot.drafts import draft
 from jobcopilot.fit_gap import assess
 from jobcopilot.ingest import Chunk, chunk_document, ingest, load_text
@@ -29,7 +37,20 @@ from jobcopilot.retrieval import build_retriever
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE_RESUME = ROOT / "data/sample/resume.md"
 JOB_FILES = sorted((ROOT / "data/sample").glob("job_*.md")) + sorted((ROOT / "data/jobs").glob("*.md"))
-DEMO_RUNS = int(os.environ.get("JOBCOPILOT_DEMO_RUNS", "5"))
+DEMO_DIR = Path(os.environ.get("JOBCOPILOT_DEMO_DIR", ROOT / "data/demo"))
+USE_ENV_KEY = os.environ.get("JOBCOPILOT_USE_ENV_KEY") == "1" and bool(os.environ.get("ANTHROPIC_API_KEY"))
+GEMINI, DEMO, CLAUDE = "Gemini (free)", "Free demo (precomputed)", "Claude (your API key)"
+
+
+def secret(name: str) -> str | None:
+    try:
+        value = st.secrets.get(name)
+    except Exception:  # no secrets file
+        value = None
+    return value or os.environ.get(name) or None
+
+
+GEMINI_KEY = secret("GEMINI_API_KEY")
 ICON = {"strong": "✅", "partial": "🟡", "gap": "❌"}
 
 st.set_page_config(page_title="Job Hunt Copilot", page_icon="🧭", layout="wide")
@@ -72,22 +93,36 @@ with st.sidebar:
     else:
         chunks = ingest([SAMPLE_RESUME])
         cache_key = "sample"
+    is_sample = cache_key == "sample"
 
     kind = st.selectbox("Retriever", ["hybrid", "bm25", "dense", "rerank"],
                         help="hybrid = keyword (BM25) + embeddings, fused with reciprocal rank fusion")
 
-    st.header("Claude API")
-    user_key = st.text_input("Your Anthropic API key (optional)", type="password",
-                             help="Used only for requests in this session. Never stored or logged.")
-    server_key = bool(os.environ.get("ANTHROPIC_API_KEY"))
-    runs_used = st.session_state.setdefault("runs", 0)
-    if user_key:
-        st.caption(f"Using your key with {llm.model_name()}.")
-    elif server_key:
-        st.caption(f"Demo key: {max(DEMO_RUNS - runs_used, 0)} of {DEMO_RUNS} runs left this session. "
-                   "Add your own key for more.")
+    st.header("Model")
+    engines = ([GEMINI] if GEMINI_KEY else []) + [DEMO, CLAUDE]
+    default = CLAUDE if USE_ENV_KEY else engines[0]
+    engine = st.radio("Engine", engines, index=engines.index(default),
+                      help="Gemini runs live on Google's free tier. The free demo serves results precomputed for "
+                           "the sample candidate and bundled jobs. Claude uses your own API key.")
+    user_key = ""
+    if engine == CLAUDE:
+        user_key = st.text_input("Your Anthropic API key", type="password",
+                                 help="Used only for requests in this session. Never stored or logged.")
+        if user_key:
+            with llm.session(backend="claude"):
+                st.caption(f"Using your key with {llm.model_name()}.")
+        elif USE_ENV_KEY:
+            st.caption("Using the key from this machine's environment.")
+        else:
+            st.caption("Paste a key to run live analysis. Billed to your Anthropic account.")
+    elif engine == GEMINI:
+        with llm.session(backend="gemini"):
+            st.caption(f"Live analysis with {llm.model_name()} on Google's free tier. No cost. If the free "
+                       "quota runs out, bundled jobs fall back to precomputed results. Google may use free-tier "
+                       "requests to improve its products, so upload only what you are happy to share.")
     else:
-        st.caption("No key set. The retrieval explorer still works.")
+        st.caption("No key, no cost. Results were generated ahead of time for the fictional sample "
+                   "candidate and the bundled job posts.")
 
 try:
     retriever = retriever_for(f"{cache_key}:{kind}", kind, tuple(chunks))
@@ -97,39 +132,47 @@ except Exception as e:  # e.g. a model download blocked by the host
 
 
 def can_call() -> bool:
-    if user_key:
+    if engine == GEMINI:
         return True
-    if not server_key:
-        st.warning("This needs a Claude API key. Add yours in the sidebar.")
-        return False
-    if st.session_state["runs"] >= DEMO_RUNS:
-        st.warning("Demo limit reached for this session. Add your own API key in the sidebar to continue.")
-        return False
-    return True
+    if engine == CLAUDE and (user_key or USE_ENV_KEY):
+        return True
+    if engine == CLAUDE:
+        st.warning("Paste your Anthropic API key in the sidebar, or switch to the free demo.")
+    return False
 
 
 def run_llm(label: str, fn):
-    """Run an LLM-backed feature with the right key, a spinner, error handling and a cost readout."""
+    """Run an LLM-backed feature with the chosen engine, a spinner, error handling and a cost readout."""
     if not can_call():
         return None
+    backend = "gemini" if engine == GEMINI else "claude"
+    st.session_state["rate_limited"] = False
     try:
-        with st.spinner(label), llm.session(user_key or None) as usage:
+        with st.spinner(label), llm.session(user_key or None, backend=backend, gemini_key=GEMINI_KEY) as usage:
             t0 = time.perf_counter()
             result = fn()
             elapsed = time.perf_counter() - t0
     except anthropic.AuthenticationError:
         st.error("That API key was rejected. Check it and try again.")
         return None
-    except (anthropic.APIError, llm.RefusalError) as e:
+    except llm.RateLimited as e:
+        st.session_state["rate_limited"] = True
+        wait = f" Try again in about {e.retry_after:.0f} seconds." if e.retry_after else " Try again later."
+        st.warning("The free Gemini quota is used up for the moment." + wait +
+                   " You can also pick the free demo, or Claude with your own key.")
+        return None
+    except (anthropic.APIError, llm.RefusalError, llm.BackendError) as e:
         st.error(f"The request failed: {e}")
         return None
-    if not user_key:
-        st.session_state["runs"] += 1
+    except ValueError as e:  # the model returned JSON that does not fit the schema
+        st.error(f"The model's answer could not be read ({e.__class__.__name__}). Please try again.")
+        return None
     tokens_in = sum(u.input_tokens for u in usage)
     tokens_out = sum(u.output_tokens for u in usage)
     costs = [u.cost_usd for u in usage if u.cost_usd is not None]
-    cost = f", about ${sum(costs):.3f}" if costs else ""
-    st.caption(f"{len(usage)} Claude call(s), {elapsed:.1f}s, {tokens_in:,} in / {tokens_out:,} out tokens{cost}")
+    cost = ", free tier" if backend == "gemini" else (f", about ${sum(costs):.3f}" if costs else "")
+    who = "Gemini" if backend == "gemini" else "Claude"
+    st.caption(f"{len(usage)} {who} call(s), {elapsed:.1f}s, {tokens_in:,} in / {tokens_out:,} out tokens{cost}")
     return result
 
 
@@ -141,12 +184,62 @@ st.caption("Check your fit for a job, tailor your application and prepare for th
 
 options = {job_label(p): p for p in JOB_FILES}
 choice = st.selectbox("Job post", ["Paste my own…", *options], index=1)
+job_path: Path | None = None
 if choice == "Paste my own…":
     job_text = st.text_area("Paste the job post", height=220)
 else:
-    job_text = options[choice].read_text()
+    job_path = options[choice]
+    job_text = job_path.read_text()
     with st.expander("Show job post"):
         st.markdown(job_text)
+
+context = (cache_key, choice, demo.text_hash(job_text), engine)
+
+
+LIVE_HINT = ("pick Gemini (free) in the sidebar" if GEMINI_KEY else "choose Claude and paste your API key")
+
+
+def demo_outputs(quiet: bool = False) -> demo.CachedOutputs | None:
+    """Precomputed outputs for the current choice, or None after showing a note that says why not."""
+    if not is_sample or job_path is None:
+        if not quiet:
+            what = "the fictional sample candidate" if not is_sample else "the bundled job posts"
+            st.info(f"The free demo only covers {what}, because its results are generated ahead of time. "
+                    f"For your own resume or a job post you paste, {LIVE_HINT}.")
+        return None
+    cached = demo.load(job_path, job_text, SAMPLE_RESUME.read_text(encoding="utf-8"), DEMO_DIR)
+    if cached is None and not quiet:
+        st.info(f"No precomputed result for this job post yet. Pick another one, or {LIVE_HINT}.")
+    return cached
+
+
+def precomputed_note(c: demo.CachedOutputs) -> None:
+    st.info(f"Precomputed result: generated ahead of time with {c.model} ({c.retriever} retrieval) for the "
+            "fictional sample candidate. No API call was made.")
+
+
+def produce(slot: str, label: str, live_fn, cached_fn) -> None:
+    """Fill session_state[slot] with (context, result, cached_outputs_or_None)."""
+    if engine == DEMO:
+        c = demo_outputs()
+        st.session_state[slot] = (context, cached_fn(c), c) if c else None
+        return
+    res = run_llm(label, live_fn)
+    if res is None and st.session_state.get("rate_limited"):
+        c = demo_outputs(quiet=True)  # out of free quota: show the precomputed result if there is one
+        st.session_state[slot] = (context, cached_fn(c), c) if c else None
+        return
+    st.session_state[slot] = (context, res, None) if res is not None else None
+
+
+def current(slot: str):
+    """The stored result for this slot if it was made for the current resume, job and engine."""
+    item = st.session_state.get(slot)
+    if not item or item[0] != context:
+        return None, None
+    if item[2] is not None:
+        precomputed_note(item[2])
+    return item[1], item[2]
 
 fit_tab, draft_tab, prep_tab, explore_tab = st.tabs(["Fit report", "Tailored draft", "Interview prep", "Retrieval explorer"])
 
@@ -156,9 +249,9 @@ with fit_tab:
     st.write("Scores each requirement as a strong match, partial match or gap, quoting the resume line it relied on. "
              "A claim whose quote is not in the cited line is downgraded to a gap.")
     if st.button("Analyze fit", type="primary", disabled=not job_text.strip()):
-        st.session_state["fit"] = run_llm("Reading the job post and checking your evidence…",
-                                          lambda: assess(job_text, retriever))
-    report = st.session_state.get("fit")
+        produce("fit", "Reading the job post and checking your evidence…",
+                lambda: assess(job_text, retriever), lambda c: c.fit())
+    report, _ = current("fit")
     if report:
         counts = {v: sum(a.verdict == v for a in report.assessments) for v in ICON}
         c1, c2, c3, c4 = st.columns(4)
@@ -180,10 +273,11 @@ with fit_tab:
 with draft_tab:
     st.write("A resume summary, reworded bullets and a short cover letter for this job. Each sentence cites your resume; "
              "sentences with invalid citations or numbers that are not in your resume are flagged.")
-    name = st.text_input("Your name for the cover letter", value="")
+    name = "" if engine == DEMO else st.text_input("Your name for the cover letter", value="")
     if st.button("Write tailored draft", type="primary", disabled=not job_text.strip()):
-        st.session_state["draft"] = run_llm("Drafting…", lambda: draft(job_text, retriever, candidate_name=name or "the candidate"))
-    d = st.session_state.get("draft")
+        produce("draft", "Drafting…", lambda: draft(job_text, retriever, candidate_name=name or "the candidate"),
+                lambda c: c.draft())
+    d, _ = current("draft")
     if d:
         st.metric("Sentences passing grounding checks", f"{d.grounding_rate:.0%}")
 
@@ -210,10 +304,11 @@ with draft_tab:
 
 with prep_tab:
     st.write("Likely questions for this job, the parts of your resume to draw on, and feedback on your practice answers.")
-    n = st.slider("Number of questions", 4, 12, 8)
+    n = 8 if engine == DEMO else st.slider("Number of questions", 4, 12, 8)
     if st.button("Generate questions", type="primary", disabled=not job_text.strip()):
-        st.session_state["questions"] = run_llm("Thinking like the interviewer…", lambda: questions(job_text, retriever, n=n))
-    qs = st.session_state.get("questions")
+        produce("questions", "Thinking like the interviewer…", lambda: questions(job_text, retriever, n=n),
+                lambda c: c.questions())
+    qs, _ = current("questions")
     if qs:
         labels = [f"[{q.kind}] {q.question}" for q in qs]
         pick = st.radio("Pick a question to practise", range(len(qs)), format_func=lambda i: labels[i])
@@ -221,7 +316,9 @@ with prep_tab:
         st.caption(f"Probes: {q.requirement}. Tip: {q.tip}")
         st.caption("Draw on: " + (", ".join(q.story_ids) or "nothing in your resume; prepare an honest answer"))
         answer = st.text_area("Your answer", height=180, key=f"answer-{pick}")
-        if st.button("Grade my answer", disabled=not answer.strip()):
+        if engine == DEMO:
+            st.caption(f"Grading a practice answer needs a live model: {LIVE_HINT}.")
+        if st.button("Grade my answer", disabled=not answer.strip() or engine == DEMO):
             res = run_llm("Grading…", lambda: grade(q.question, answer, retriever, documents=chunks))
             if res:
                 g, flags = res
